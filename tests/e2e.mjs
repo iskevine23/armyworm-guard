@@ -605,6 +605,26 @@ try {
     assert.ok(d.reply.length > 0);
   });
 
+  console.log("Assistant on every page");
+  await step("the floating assistant is wired into the app pages and translated", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    for (const page of ["index.html", "farmer.html", "advisor.html", "admin.html"]) {
+      assert.match(await read(page), /js\/assistant\.js/, page + " loads the widget");
+    }
+    assert.match(await read("sw.js"), /js\/assistant\.js/, "the offline shell caches it");
+    const i18n = await read("js/i18n.js");
+    for (const key of ["assistantOpen", "assistantClose", "assistantTitle", "assistantIntro", "assistantLockedTitle", "assistantLockedText", "chip4", "chip5"]) {
+      const hits = (i18n.match(new RegExp('"' + key + '"', "g")) || []).length;
+      assert.equal(hits, 2, key + " exists in both languages");
+    }
+    const widget = await read("js/assistant.js");
+    assert.match(widget, /view-assistant/, "the dashboard reuses its own chat instead of a second one");
+    // one chat log on the dashboard, and the widget never posts anywhere but /api/chat
+    assert.equal(((await read("farmer.html")).match(/id="chatLog"/g) || []).length, 1, "a single chat log");
+    assert.equal((widget.match(/\/api\/\w+/g) || []).join(","), "/api/chat", "the widget only talks to the assistant API");
+  });
+
   console.log("Demo deployment (no login, separate from production)");
   const demo = new Client("demo", DEMO_BASE);
   await step("a visitor is signed in as the demo farmer without any password", async () => {

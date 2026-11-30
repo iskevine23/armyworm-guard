@@ -193,6 +193,34 @@ photo and the farmer say what is actually there. Higher-resolution vegetation in
 are the natural next layer; the free tier is 10,000 processing units a month at roughly 34 PU per
 field request, and `lib/climate.js` is already the place to add it.
 
+## The assistant, one tap away (`js/assistant.js`)
+
+A round button sits bottom-right on the homepage, the farmer dashboard and the advisor and admin
+dashboards. It is one file, injected at load, so there is no markup to keep in sync across four
+pages.
+
+It appears in one of two shapes:
+
+- **farmer dashboard** — the chat already exists as the **Assistant** tab, so the button jumps
+  there and focuses the input. A second chat with its own history would be worse than no button.
+- **everywhere else** — it opens a small panel with the same behaviour: message log, example
+  questions, disclaimer, and the same `/api/chat` call.
+
+Things it gets right without being asked:
+
+- it carries the **scan the page is showing** (stage, pest, affected area, the flagged nutrient) as
+  context, so "explain this" works on the homepage right after a photo
+- it speaks the page's language, and follows the language selector if you change it
+- the assistant needs an account (it spends the Gemini quota), so a signed-out visitor gets a short
+  explanation and **Create a free account / Log in** buttons — never a dead end
+- it hides itself while a modal is open, and stays out of the way on phones (icon only, safe-area
+  padding, reduced-motion respected)
+- the conversation lives in that page load only; the server keeps no transcript
+
+To open the assistant to visitors without an account, the change is in `api/chat.js` (drop
+`auth: "any"` and add an IP rate limit like `api/scans.js` does) — the widget then hides the locked
+state by itself, because it only asks whether the session exists.
+
 ## Demo deployment (no login, separate database)
 
 For a review, a hackathon submission or a public demo you can run a **second** Vercel project that
@@ -241,6 +269,7 @@ dashboard.html        email links land here and open the right dashboard
 js/ui.js              API calls, session, modals, toasts, tabs
 js/scanner.js, js/result.js, js/home.js   photo handling and result display
 js/threads.js, js/staff.js                help-request conversation, outbreaks, scan reports
+js/assistant.js       floating assistant button, shared by every app page
 js/i18n.js, js/store.js, js/nearby.js     unchanged in spirit: languages, location, nearby directory
 api/auth.js           register, login, logout, me, forgot, reset, change-password
 api/scans.js          scan (public basic / full), claim, list, get, delete, export
