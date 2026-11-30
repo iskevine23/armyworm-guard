@@ -20,6 +20,11 @@
   let busy = false;
   let opened = false;
   let signedIn = null;          // null = not checked yet
+  let back, expand;             // dimmed page behind a full-screen panel, and the size toggle
+  let fullPref = false;         // the size the person chose on a big screen (remembered)
+  let narrowQuery = null;       // phones always get the whole screen
+
+  try { fullPref = localStorage.getItem('assistFull') === '1'; } catch { /* private mode */ }
 
   const t2 = (key) => (typeof t === 'function' ? t(key) : key);
   const reduceMotion = () => (typeof Motion !== 'undefined' && Motion.reduce && Motion.reduce());
@@ -30,6 +35,15 @@
     '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
     '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H10l-4.6 4.1A.8.8 0 0 1 4 18.5V5.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>' +
     '<circle cx="9" cy="9.2" r="1.05" fill="currentColor"/><circle cx="12.5" cy="9.2" r="1.05" fill="currentColor"/><circle cx="16" cy="9.2" r="1.05" fill="currentColor"/>' +
+    '</svg>';
+
+  const EXPAND_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+  const SHRINK_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M4 9h5V4M20 9h-5V4M20 15h-5v5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
     '</svg>';
 
   function el(tag, className, text) {
@@ -71,11 +85,22 @@
     const head = el('div', 'assist-head');
     const title = el('strong', null, '');
     title.id = 'assistTitle';
+    const headActions = el('div', 'assist-head-actions');
+
+    expand = el('button', 'assist-expand');
+    expand.type = 'button';
+    expand.id = 'assistExpand';
+    expand.setAttribute('aria-pressed', 'false');
+    expand.innerHTML = EXPAND_ICON;
+    expand.addEventListener('click', toggleFull);
+
     const close = el('button', 'assist-close', '×');
     close.type = 'button';
     close.id = 'assistClose';
     close.addEventListener('click', () => closePanel(true));
-    head.append(title, close);
+
+    headActions.append(expand, close);
+    head.append(title, headActions);
 
     const intro = el('p', 'assist-intro');
     intro.id = 'assistIntro';
@@ -110,7 +135,14 @@
     note.id = 'assistNote';
 
     panel.append(head, intro, log, chips, rowBox, lockedBox, note);
-    document.body.appendChild(panel);
+
+    // a full-screen panel needs something to dim the page and to click away on
+    back = el('div', 'assist-back');
+    back.id = 'assistBack';
+    back.hidden = true;
+    back.addEventListener('click', () => closePanel(true));
+
+    document.body.append(back, panel);
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && panel && !panel.hidden) closePanel(true);
@@ -120,8 +152,17 @@
       if (e.target && e.target.id === 'langSelect') refresh();
     });
 
+    // phones always fill the screen; a big screen follows the choice made with the toggle
+    try {
+      narrowQuery = window.matchMedia('(max-width: 719px)');
+      if (narrowQuery.addEventListener) narrowQuery.addEventListener('change', applySize);
+      else if (narrowQuery.addListener) narrowQuery.addListener(applySize);
+    } catch { /* no matchMedia: the width check in applySize still works */ }
+    window.addEventListener('resize', applySize);
+
     refresh();
     watchModals();
+    applySize();
   }
 
   // A modal is a decision the page wants you to finish: the floating button gets out of its way.
@@ -135,6 +176,37 @@
       new MutationObserver(sync).observe(document.body, { childList: true });
     }
     sync();
+  }
+
+  /* ---------- full screen or corner panel, decided by the screen ---------- */
+
+  // Width is the source of truth; matchMedia is only an extra trigger, since its .matches can
+  // lag behind a resize in some embedded browsers.
+  function isNarrow() {
+    return window.innerWidth < 720;
+  }
+
+  function applySize() {
+    if (!panel || !expand) return;
+    const open = !panel.hidden;
+    const full = isNarrow() || fullPref;   // a phone has no corner to speak of
+    panel.classList.toggle('is-fullscreen', full);
+    // the toggle is pointless where the panel already fills the screen
+    expand.hidden = isNarrow();
+    expand.innerHTML = full ? SHRINK_ICON : EXPAND_ICON;
+    expand.setAttribute('aria-pressed', String(full));
+    expand.setAttribute('aria-label', t2(full ? 'assistantShrink' : 'assistantExpand'));
+    expand.setAttribute('title', t2(full ? 'assistantShrink' : 'assistantExpand'));
+    back.hidden = !(full && open);
+    // behind a full-screen panel the page must not scroll, and the button is not needed
+    document.body.classList.toggle('assist-locked', full && !!open);
+  }
+
+  function toggleFull() {
+    fullPref = !panel.classList.contains('is-fullscreen');
+    try { localStorage.setItem('assistFull', fullPref ? '1' : '0'); } catch { /* private mode */ }
+    applySize();
+    if (signedIn) input.focus({ preventScroll: true });
   }
 
   /* ---------- text, rebuilt whenever the language changes ---------- */
@@ -155,6 +227,7 @@
     send.textContent = t2('ask');
     renderLocked();
     renderChips();
+    applySize();
     // the welcome bubble follows the language too, unless the conversation already started
     if (!history.length && log) {
       log.textContent = '';
@@ -251,6 +324,7 @@
     // a scan may have finished since the panel was last built, so refresh the examples first
     refresh();
     panel.hidden = false;
+    applySize();
     fab.classList.add('is-open');
     fab.setAttribute('aria-expanded', 'true');
     if (!opened) {
@@ -270,6 +344,9 @@
   function closePanel(giveFocusBack) {
     if (!panel || panel.hidden) return;
     panel.hidden = true;
+    if (back) back.hidden = true;
+    document.body.classList.remove('assist-locked');
+    applySize();
     fab.classList.remove('is-open');
     fab.setAttribute('aria-expanded', 'false');
     if (giveFocusBack) fab.focus({ preventScroll: true });

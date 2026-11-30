@@ -740,6 +740,41 @@ button:hover::after, a.btn:hover::after{ opacity:1; animation:sheen .8s var(--ea
 .assist-close{ background:transparent; border:0; color:var(--husk-dim); font-size:1.5rem; line-height:1;
   padding:2px 6px; cursor:pointer; border-radius:6px; }
 .assist-close:hover{ color:var(--husk); background:rgba(243,238,225,.08); }
+/* the size toggle: only on screens wide enough for a corner panel to make sense */
+.assist-head-actions{ display:flex; align-items:center; gap:2px; }
+.assist-expand{ background:transparent; border:0; color:var(--husk-dim); cursor:pointer;
+  width:32px; height:32px; border-radius:8px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.assist-expand[hidden]{ display:none; }
+.assist-expand svg{ width:18px; height:18px; }
+.assist-expand:hover{ color:var(--husk); background:rgba(243,238,225,.08); }
+.assist-expand:focus-visible{ outline:2px solid var(--leaf); outline-offset:2px; }
+
+/* dimmed page behind a full-screen assistant: click it to go back */
+.assist-back{ position:fixed; inset:0; z-index:1490; background:rgba(10,14,9,.6); animation:assistFade .18s ease both; }
+.assist-back[hidden]{ display:none; }
+@keyframes assistFade{ from{ opacity:0; } to{ opacity:1; } }
+
+/* fill the screen: same panel, no corner, the log takes everything it can */
+.assist-panel.is-fullscreen{
+  inset:10px; left:10px; right:10px; top:10px;
+  bottom:calc(10px + env(safe-area-inset-bottom, 0px));
+  width:auto; max-height:none; height:calc(100vh - 20px); height:calc(100dvh - 20px);
+  border-radius:14px;
+}
+.assist-panel.is-fullscreen .assist-log{ max-height:none; }
+/* long lines are hard to read on a wide monitor, so the content keeps a column */
+.assist-panel.is-fullscreen .assist-head,
+.assist-panel.is-fullscreen .assist-intro,
+.assist-panel.is-fullscreen .assist-log,
+.assist-panel.is-fullscreen .assist-chips,
+.assist-panel.is-fullscreen .assist-row,
+.assist-panel.is-fullscreen .assist-locked,
+.assist-panel.is-fullscreen .assist-note{ width:100%; max-width:760px; margin-left:auto; margin-right:auto; }
+
+/* while the assistant fills the screen there is nothing to float over */
+body.assist-locked{ overflow:hidden; }
+body.assist-locked .assist-fab{ display:none; }
+
 .assist-intro{ margin:0; padding:10px 14px 0; font-size:.8rem; color:var(--husk-dim); }
 .assist-log{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:12px 14px; min-height:120px; }
 .assist-chips{ display:flex; gap:8px; flex-wrap:wrap; padding:0 14px 10px; }
@@ -761,7 +796,16 @@ button:hover::after, a.btn:hover::after{ opacity:1; animation:sheen .8s var(--ea
 
 /* phones: the panel is a sheet, and the label drops away so the icon never covers a control */
 @media (max-width: 719px){
-  .assist-panel{ left:12px; right:12px; width:auto; max-height:75vh; bottom:calc(84px + env(safe-area-inset-bottom, 0px)); }
+  /* a phone has no room for a corner panel: the assistant gets the whole screen */
+  .assist-panel{
+    inset:0; left:0; right:0; top:0; bottom:0; width:100%; max-height:none;
+    height:100vh; height:100dvh; border-radius:0; border:0;
+  }
+  .assist-panel .assist-log{ max-height:none; }
+  .assist-panel .assist-head{ padding-top:calc(12px + env(safe-area-inset-top, 0px)); }
+  .assist-panel .assist-row,
+  .assist-panel .assist-note{ padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .assist-expand{ display:none; }
 }
 @media (prefers-reduced-motion: reduce){
   .assist-fab, .assist-fab:hover{ transition:none; transform:none; }

@@ -213,8 +213,12 @@ Things it gets right without being asked:
 - it speaks the page's language, and follows the language selector if you change it
 - the assistant needs an account (it spends the Gemini quota), so a signed-out visitor gets a short
   explanation and **Create a free account / Log in** buttons — never a dead end
-- it hides itself while a modal is open, and stays out of the way on phones (icon only, safe-area
-  padding, reduced-motion respected)
+- **it sizes itself to the screen**: on a phone the panel *is* the screen (full viewport height,
+  safe-area padding, page scroll locked, FAB hidden behind it); on a tablet or desktop it is a
+  corner panel with a **Fill the screen** button in its header. The choice is remembered, and
+  crossing the 720 px line switches automatically.
+- it hides itself while a modal is open, and stays out of the way on phones (icon only,
+  reduced-motion respected)
 - the conversation lives in that page load only; the server keeps no transcript
 
 To open the assistant to visitors without an account, the change is in `api/chat.js` (drop

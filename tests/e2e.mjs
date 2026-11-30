@@ -614,7 +614,7 @@ try {
     }
     assert.match(await read("sw.js"), /js\/assistant\.js/, "the offline shell caches it");
     const i18n = await read("js/i18n.js");
-    for (const key of ["assistantOpen", "assistantClose", "assistantTitle", "assistantIntro", "assistantLockedTitle", "assistantLockedText", "chip4", "chip5"]) {
+    for (const key of ["assistantOpen", "assistantClose", "assistantTitle", "assistantIntro", "assistantLockedTitle", "assistantLockedText", "assistantExpand", "assistantShrink", "chip4", "chip5"]) {
       const hits = (i18n.match(new RegExp('"' + key + '"', "g")) || []).length;
       assert.equal(hits, 2, key + " exists in both languages");
     }
@@ -623,6 +623,12 @@ try {
     // one chat log on the dashboard, and the widget never posts anywhere but /api/chat
     assert.equal(((await read("farmer.html")).match(/id="chatLog"/g) || []).length, 1, "a single chat log");
     assert.equal((widget.match(/\/api\/\w+/g) || []).join(","), "/api/chat", "the widget only talks to the assistant API");
+    // the size behaviour lives in one place: phones fill the screen, big screens follow the toggle
+    assert.match(widget, /is-fullscreen/, "the full-screen class exists");
+    assert.match(widget, /assistFull/, "the chosen size is remembered");
+    const css = await read("css/style.css");
+    assert.match(css, /\.assist-panel\.is-fullscreen/, "the stylesheet has the full-screen rules");
+    assert.match(css, /max-width: 719px[\s\S]{0,400}100dvh/, "phones use the whole viewport height");
   });
 
   console.log("Demo deployment (no login, separate from production)");
