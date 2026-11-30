@@ -8,7 +8,7 @@ import { one, many, query, tx, dbConfigured, describeConnection, dbFailure } fro
 import { getUser, hashPassword, randomToken, USER_COLUMNS, publicUser } from "../lib/auth.js";
 import { getSettings, updateSettings, logActivity } from "../lib/system.js";
 import { emailConfigured, emailConfig, retryEmail, renderEmail, sendEmail } from "../lib/mailer.js";
-import { visionConfigured } from "../lib/vision.js";
+import { visionConfigured, visionProvider } from "../lib/vision.js";
 import { brainConfigured } from "../lib/brain.js";
 import { districtList } from "../lib/format.js";
 import { csvResponse } from "../lib/csv.js";
@@ -105,6 +105,7 @@ export default api(
           emailFrom: cfg?.from || null,
           assistant: brainConfigured(),
           vision: visionConfigured(),
+          visionProvider: visionProvider(),
           appUrl: process.env.APP_URL || null,
           jwt: (process.env.JWT_SECRET || "").length >= 32,
         };

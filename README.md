@@ -260,12 +260,20 @@ It is deliberately small and honest:
 To teach it something, add a topic to `TOPICS` in `lib/brain.js`: keywords in both languages plus a
 reply function that can use the crop and the scan. No prompt, no deploy knob, no budget line.
 
-**Photos are the one part that still needs a vision model**, and it sits behind `lib/vision.js`: one
-OpenAI-compatible call (`POST {VISION_BASE_URL}/chat/completions` with an `image_url` part), so
-OpenRouter, Groq, Mistral, Together, a self-hosted vLLM or Ollama's `/v1` all work by changing three
-variables. Defaults: OpenRouter with `qwen/qwen2.5-vl-72b-instruct`. With no `VISION_API_KEY`,
-`/api/scans` answers 503 with a clear message and the scan page falls back to the self-check questions
-instead of breaking. Moving to a self-hosted vision model later is a change of `VISION_BASE_URL`.
+**Photos are the one part that still needs a vision model**, and it sits behind `lib/vision.js`, which
+speaks two dialects:
+
+- **OpenAI-compatible (preferred).** `VISION_API_KEY` + `VISION_BASE_URL` + `VISION_MODEL` — one
+  `POST {base}/chat/completions` with an `image_url` part, so OpenRouter, Groq, Mistral, Together, a
+  self-hosted vLLM or Ollama's `/v1` all work. Defaults: OpenRouter with
+  `qwen/qwen2.5-vl-72b-instruct`.
+- **Google Gemini (kept on purpose).** While `VISION_API_KEY` is empty, an existing `GEMINI_API_KEY`
+  is used for photos, so the project that already has one keeps scanning with nothing to migrate.
+  This deployment does exactly that.
+
+`VISION_*` always wins, so moving photos off Gemini later is three variables, not a code change —
+`Admin > Health` names the provider in use. With neither key, `/api/scans` answers 503 with a clear
+message and the scan page falls back to the self-check questions instead of breaking.
 
 ## A page that answers back (`js/motion.js`, `js/command.js`, `css/style.css`)
 
@@ -365,7 +373,7 @@ lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route polic
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin
-tests/e2e.mjs         73 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         75 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
@@ -482,5 +490,6 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/armyworm_test npm test
 - Scan history saved on phones by v1 stays on those phones; it is not imported.
 - New Kinyarwanda text was written quickly. Ask a Kinyarwanda speaker and an agronomist to review
   `js/i18n.js`. Advisor and admin screens are English only.
-- Photos go to whichever vision provider you configure (`VISION_*`) — read that provider's terms
-  before real farmers use it. Chat text goes nowhere: `lib/brain.js` answers in the app.
+- Photos go to whichever vision provider is configured — Gemini while only `GEMINI_API_KEY` is set,
+  otherwise the `VISION_*` provider; read that provider's terms before real farmers use it. Chat text
+  goes nowhere: `lib/brain.js` answers in the app.
