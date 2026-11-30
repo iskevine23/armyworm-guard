@@ -1391,3 +1391,41 @@ body.cmdk-open{ overflow:hidden; }
    while a real page link still uses aria-current="page". */
 .header-nav a[aria-current="true"]{ color:var(--husk); background:rgba(147,196,108,.14); }
 .header-nav a[aria-current="true"]::after{ transform:scaleX(1); }
+
+/* =====================================================================
+   The assistant takes a slice of the page, not a slice of the content
+   On a wide screen the panel docks to the right edge and the page gives up
+   exactly that strip, so nothing you are reading ends up underneath it.
+   Under 1024 px the strip is not worth its width: the panel floats in the
+   corner, and on a phone it is the whole screen (as before).
+   ===================================================================== */
+
+:root{ --assist-w: 384px; }
+
+.assist-panel.is-docked{
+  top:0; right:0; bottom:0; left:auto;
+  width:var(--assist-w); max-height:none;
+  height:100vh; height:100dvh;
+  border-radius:0; border:0; border-left:1px solid rgba(247,242,230,.14);
+  box-shadow:-1px 0 0 rgba(255,255,255,.04), -40px 0 70px -50px rgba(0,0,0,.95);
+  animation:assistDockIn .3s var(--ease) both;
+}
+@keyframes assistDockIn{ from{ transform:translateX(22px); opacity:.55; } to{ transform:none; opacity:1; } }
+.assist-panel.is-docked .assist-head{ padding-top:calc(12px + env(safe-area-inset-top, 0px)); }
+.assist-panel.is-docked .assist-log{ max-height:none; }
+.assist-panel.is-docked .assist-row,
+.assist-panel.is-docked .assist-note{ padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+/* the page makes room for the dock, and takes the room back when it closes */
+body.assist-docked{ padding-right:var(--assist-w); transition:padding-right .3s var(--ease); }
+body.assist-docked .assist-fab{ display:none; }   /* the panel's own × closes it */
+body.assist-docked .assist-back{ display:none; }  /* a docked panel never dims the page */
+
+@media (max-width: 1023px){
+  body.assist-docked{ padding-right:0; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  body.assist-docked{ transition:none; }
+  .assist-panel.is-docked{ animation:none; }
+}

@@ -1,4 +1,5 @@
-/* Farmer dashboard: overview, scanning, history, help requests, nearby help, assistant, farm profile. */
+/* Farmer dashboard: overview, scanning, history, help requests, nearby help, farm profile.
+   The assistant is the floating panel from js/assistant.js, on every page. */
 
 let ME = null;
 let scannerHandle = null;
@@ -161,7 +162,11 @@ async function claimPending() {
 }
 
 $('scanHelpBtn').addEventListener('click', () => { if (lastScan) openNewRequest(lastScan.id); });
-$('askAiBtn').addEventListener('click', () => { location.hash = 'assistant'; });
+// open the assistant over this page: no tab switch, no reload, nothing to come back from
+$('askAiBtn').addEventListener('click', () => {
+  if (window.Assistant && typeof window.Assistant.open === 'function') window.Assistant.open();
+  else location.hash = 'assistant';   // an older cached assistant.js without a panel
+});
 $('emailMeBtn').addEventListener('click', async () => {
   if (!lastScan) return;
   const d = await busy($('emailMeBtn'), () => API.post('/api/alert', { channel: 'email', scanId: lastScan.id, lang }));
@@ -309,40 +314,6 @@ async function openNewRequest(scanId) {
 $('newReqBtn').addEventListener('click', () => openNewRequest());
 $('ovNewReq').addEventListener('click', () => openNewRequest());
 
-/* ---------------- assistant (same behaviour as before, now for logged-in users) ---------------- */
-
-const chatHistory = [];
-function addChatMsg(role, text) {
-  const div = mk('div', 'chat-msg ' + (role === 'user' ? 'chat-user' : 'chat-bot'), text);
-  $('chatLog').appendChild(div);
-  $('chatLog').scrollTop = $('chatLog').scrollHeight;
-  return div;
-}
-async function sendChat(text) {
-  text = (text || '').trim();
-  if (!text || $('chatSend').disabled) return;
-  $('chatInput').value = '';
-  addChatMsg('user', text);
-  chatHistory.push({ role: 'user', text });
-  $('chatSend').disabled = true;
-  const pending = addChatMsg('model', t('thinking'));
-  try {
-    const latest = lastScan || SCANS_CACHE[0] || null;
-    const context = latest ? { stage: latest.stage, pest: latest.pest, affectedArea: latest.affectedArea, recommendation: latest.recommendation, riskLevel: latest.riskLevel || '', nutrient: latest.nutrient && latest.nutrient.label ? latest.nutrient.label : '' } : null;
-    const d = await API.post('/api/chat', { messages: chatHistory.slice(-7), context, crop: (latest && latest.crop) || currentCrop(), lang });
-    pending.textContent = d.reply;
-    chatHistory.push({ role: 'model', text: d.reply });
-  } catch (err) {
-    pending.textContent = t('chatFail') + err.message;
-    chatHistory.pop();
-  } finally {
-    $('chatSend').disabled = false;
-  }
-}
-$('chatSend').addEventListener('click', () => sendChat($('chatInput').value));
-$('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat($('chatInput').value); } });
-document.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => sendChat(b.dataset.q)));
-
 /* ---------------- farm profile ---------------- */
 
 function renderFarm() {
@@ -455,7 +426,7 @@ async function onTab(name, id) {
   initNearby();
   await refreshScansCache();
   if (pendingScanGet()) location.hash = 'scan';
-  setupTabs(['overview', 'scan', 'history', 'requests', 'nearby', 'assistant', 'farm'], onTab);
+  setupTabs(['overview', 'scan', 'history', 'requests', 'nearby', 'farm'], onTab);
   claimPending();
   const q = new URLSearchParams(location.search);
   if (q.get('scan')) { history.replaceState(null, '', 'farmer.html' + location.hash); openNewRequest(Number(q.get('scan'))); }

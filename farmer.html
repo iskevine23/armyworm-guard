@@ -35,7 +35,6 @@
     <button type="button" data-view="history" data-i18n="nav_history">History</button>
     <button type="button" data-view="requests" data-i18n="nav_requests">My requests</button>
     <button type="button" data-view="nearby" data-i18n="nav_nearby">Nearby help</button>
-    <button type="button" data-view="assistant" data-i18n="nav_assistant">Assistant</button>
     <button type="button" data-view="farm" data-i18n="nav_farm">My farm</button>
   </nav>
 
@@ -191,26 +190,6 @@
     </div>
     <div id="nearbyMap"></div>
     <div id="nearbyList"></div>
-  </div>
-
-  <!-- ASSISTANT -->
-  <div id="view-assistant" class="view">
-    <h1 data-i18n="nav_assistant">Assistant</h1>
-    <div class="chat-box">
-      <div id="chatLog" aria-live="polite">
-        <div class="chat-msg chat-bot" data-i18n="chatWelcome">Ask me about fall armyworm: how to scout, what the damage stages mean, or what to do next. I answer in English, Kinyarwanda, French or Swahili.</div>
-      </div>
-      <div class="chat-chips">
-        <button type="button" class="chip" data-i18n="chip1" data-q-key="chip1Q" data-q="How do I scout my maize field for fall armyworm?">How do I scout?</button>
-        <button type="button" class="chip" data-i18n="chip2" data-q-key="chip2Q" data-q="When should I spray, and when is it not needed?">When to spray?</button>
-        <button type="button" class="chip" data-i18n="chip3" data-q-key="chip3Q" data-q="Are neem-based products safe and do they work?">Is neem safe?</button>
-      </div>
-      <div class="chat-row">
-        <input type="text" id="chatInput" maxlength="400" placeholder="Type your question…" data-i18n-placeholder="chatPlaceholder" />
-        <button id="chatSend" type="button" data-i18n="ask">Ask</button>
-      </div>
-      <div class="risk-basis" data-i18n="chatDisclaimer">AI answers can be wrong. Before spraying, check with your local agronomist or agro-dealer and follow the product label.</div>
-    </div>
   </div>
 
   <!-- FARM / PROFILE -->
