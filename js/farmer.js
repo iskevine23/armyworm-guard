@@ -140,7 +140,10 @@ scannerHandle = initScanner({
       const d = await API.post('/api/scans', { ...photo, lang, lat: loc.lat, lng: loc.lng, locSource: loc.source });
       renderFull(d.scan, d.spread, d.outbreak);
       refreshScansCache();
-    } catch (err) { showResultError(err.message); }
+    } catch (err) {
+      // 503 means this installation has no photo service configured: fall back to the self-check
+      showResultError(err.status === 503 ? t('scanUnavailable') : err.message);
+    }
   },
 });
 

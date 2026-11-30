@@ -1,7 +1,8 @@
 // End-to-end test of the whole system against a real PostgreSQL database and a real SMTP server.
 //
-// It starts: a local SMTP server that records every email it receives, a stand-in for the Gemini
-// HTTP API (so tests are repeatable and free), and the dev server. Then it drives the API like the
+// It starts: a local SMTP server that records every email it receives, a stand-in for the vision
+// provider's OpenAI-compatible API (so tests are repeatable and free), and the dev server.
+// The chat assistant is ours (lib/brain.js) and reaches no network at all, so it is tested as code. Then it drives the API like the
 // browser does: public scan, registration, roles, help requests, replies, outbreak detection,
 // permissions, settings, password reset and reports.
 //
@@ -18,7 +19,7 @@ import { SMTPServer } from "smtp-server";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { console.error("Set TEST_DATABASE_URL (a throwaway database; it is wiped)."); process.exit(1); }
-const PORT = 3100, SMTP_PORT = 2526, GEM_PORT = 4012, CLIM_PORT = 4013;
+const PORT = 3100, SMTP_PORT = 2526, VISION_PORT = 4012, CLIM_PORT = 4013;
 const BASE = `http://127.0.0.1:${PORT}`;
 
 /* ---------- SMTP sink ---------- */
@@ -42,57 +43,86 @@ function decodeMime(s) {
 }
 const mailsTo = (addr) => inbox.filter((m) => m.to.includes(addr.toLowerCase()));
 
-/* ---------- Gemini stand-in: the "photo" text decides the answer ---------- */
-const gemini = http.createServer((req, res) => {
+/* ---------- vision stand-in: the "photo" text decides the answer ----------
+   Serves both dialects lib/vision.js can speak: the OpenAI chat-completions shape (VISION_*) and the
+   Gemini generateContent shape (GEMINI_*, the key this project already had). Anything else fails, so
+   a regression to an undeclared endpoint shows up here instead of in production. */
+let visionCalls = 0;
+const visionAnswer = (label, prompt) => {
+  if (!label) return "Scout 20 plants in a W pattern and check the whorls.";
+  if (label.startsWith("streak")) {
+    // "streak virus|both <stage>" -> yellow streaks the model may read as maize streak virus
+    const mode = label.split(/[\s-]+/)[1] || "both";
+    const sev = label.split(/[\s-]+/)[2] || "moderate";
+    return JSON.stringify({
+      pestDetected: true, pest: "maize streak virus", confidence: 0.9, stage: sev,
+      affectedArea: "broken yellow streaks along the veins; it could also be a shortage of magnesium",
+      recommendation: "check the youngest leaves for leafhoppers before pulling out any plant",
+      nutrientDetected: mode === "both", nutrient: mode === "both" ? "magnesium" : "none",
+      nutrientConfidence: mode === "both" ? 0.62 : 0,
+      nutrientSigns: mode === "both" ? "yellow between the veins while the veins stay green" : "",
+    });
+  }
+  if (label.startsWith("nutrient")) {
+    // "nutrient <code> <stage>" -> a photo of an evenly yellowing leaf, no insects
+    const [, code = "nitrogen", sev = "moderate"] = label.split(/[\s-]+/);
+    return JSON.stringify({
+      pestDetected: false, pest: "none", confidence: 0.35, stage: sev,
+      affectedArea: "even yellowing of older leaves, no holes, no frass, no insects visible",
+      recommendation: "take the plant to your sector agronomist and ask for a soil test",
+      nutrientDetected: true, nutrient: code, nutrientConfidence: 0.74,
+      nutrientSigns: "yellowing starts at the leaf tip and runs down the midrib in a V",
+    });
+  }
+  const stage = ["severe", "moderate", "early"].find((st) => label.startsWith(st)) || "none";
+  const pest = prompt.includes("Beans (Ibishyimbo)") ? "bean rust"
+    : prompt.includes("Coffee (Ikawa)") ? "coffee leaf rust"
+    : "fall armyworm";
+  return JSON.stringify({
+    pestDetected: stage !== "none", pest: stage === "none" ? "none" : pest, confidence: stage === "none" ? 0.9 : 0.85, stage,
+    affectedArea: stage === "none" ? "healthy leaf" : `${stage} window-pane damage in the whorl`,
+    recommendation: stage === "none" ? "keep scouting weekly" : "hand-pick larvae and talk to your advisor",
+    nutrientDetected: false, nutrient: "none", nutrientConfidence: 0, nutrientSigns: "",
+  });
+};
+
+const vision = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
-    const j = JSON.parse(body);
-    const parts = j.contents?.[0]?.parts || [];
-    const img = parts.find((p) => p.inline_data);
-    let text;
-    if (img) {
-      const label = Buffer.from(img.inline_data.data, "base64").toString("utf8");
-      const prompt = parts.find((p) => p.text)?.text || "";
-      if (label.startsWith("streak")) {
-        // "streak virus|both <stage>" -> yellow streaks the model may read as maize streak virus
-        const mode = label.split(/[\s-]+/)[1] || "both";
-        const sev = label.split(/[\s-]+/)[2] || "moderate";
-        text = JSON.stringify({
-          pestDetected: true, pest: "maize streak virus", confidence: 0.9, stage: sev,
-          affectedArea: "broken yellow streaks along the veins; it could also be a shortage of magnesium",
-          recommendation: "check the youngest leaves for leafhoppers before pulling out any plant",
-          nutrientDetected: mode === "both", nutrient: mode === "both" ? "magnesium" : "none",
-          nutrientConfidence: mode === "both" ? 0.62 : 0,
-          nutrientSigns: mode === "both" ? "yellow between the veins while the veins stay green" : "",
-        });
-      } else if (label.startsWith("nutrient")) {
-        // "nutrient <code> <stage>" -> a photo of an evenly yellowing leaf, no insects
-        const [, code = "nitrogen", sev = "moderate"] = label.split(/[\s-]+/);
-        text = JSON.stringify({
-          pestDetected: false, pest: "none", confidence: 0.35, stage: sev,
-          affectedArea: "even yellowing of older leaves, no holes, no frass, no insects visible",
-          recommendation: "take the plant to your sector agronomist and ask for a soil test",
-          nutrientDetected: true, nutrient: code, nutrientConfidence: 0.74,
-          nutrientSigns: "yellowing starts at the leaf tip and runs down the midrib in a V",
-        });
-      } else {
-        const stage = ["severe", "moderate", "early"].find((s) => label.startsWith(s)) || "none";
-        const pest = prompt.includes("Beans (Ibishyimbo)") ? "bean rust"
-          : prompt.includes("Coffee (Ikawa)") ? "coffee leaf rust"
-          : "fall armyworm";
-        text = JSON.stringify({
-          pestDetected: stage !== "none", pest: stage === "none" ? "none" : pest, confidence: stage === "none" ? 0.9 : 0.85, stage,
-          affectedArea: stage === "none" ? "healthy leaf" : `${stage} window-pane damage in the whorl`,
-          recommendation: stage === "none" ? "keep scouting weekly" : "hand-pick larvae and talk to your advisor",
-          nutrientDetected: false, nutrient: "none", nutrientConfidence: 0, nutrientSigns: "",
-        });
-      }
-    } else {
-      text = "Scout 20 plants in a W pattern and check the whorls.";
+    const send = (status, obj) => {
+      res.statusCode = status;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(obj));
+    };
+    const j = JSON.parse(body || "{}");
+    if (req.method !== "POST") return send(404, { error: "not found" });
+
+    if (/\/chat\/completions$/.test(req.url)) {
+      visionCalls++;
+      const msgs = j.messages || [];
+      const system = msgs.find((m) => m.role === "system")?.content || "";
+      const user = msgs.find((m) => m.role === "user")?.content || [];
+      const prompt = system + " " + (Array.isArray(user) ? user.map((c) => c.text || "").join(" ") : String(user));
+      const imagePart = Array.isArray(user) ? user.find((c) => c.type === "image_url") : null;
+      const url = imagePart?.image_url?.url || "";
+      const label = url.startsWith("data:") ? Buffer.from(url.split(",")[1] || "", "base64").toString("utf8") : "";
+      return send(200, {
+        model: j.model,
+        choices: [{ index: 0, message: { role: "assistant", content: visionAnswer(label, prompt) } }],
+      });
     }
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
+
+    if (/\/v1beta\/models\/[^/]+:generateContent$/.test(req.url)) {
+      visionCalls++;
+      const parts = j.contents?.[0]?.parts || [];
+      const img = parts.find((p) => p.inline_data);
+      const prompt = parts.find((p) => p.text)?.text || "";
+      const label = img ? Buffer.from(img.inline_data.data, "base64").toString("utf8") : "";
+      return send(200, { candidates: [{ content: { parts: [{ text: visionAnswer(label, prompt) }] } }] });
+    }
+
+    return send(404, { error: "not found" });
   });
 });
 
@@ -166,13 +196,13 @@ function expect(r, status, msg) {
 const pool = new pg.Pool({ connectionString: DB });
 await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
 await new Promise((r) => smtp.listen(SMTP_PORT, "127.0.0.1", r));
-await new Promise((r) => gemini.listen(GEM_PORT, "127.0.0.1", r));
+await new Promise((r) => vision.listen(VISION_PORT, "127.0.0.1", r));
 await new Promise((r) => climate.listen(CLIM_PORT, "127.0.0.1", r));
 const server = spawn(process.execPath, [path.join(root, "scripts/dev-server.mjs")], {
   cwd: root,
   env: {
     ...process.env, PORT: String(PORT), DATABASE_URL: DB, JWT_SECRET: "test-secret-0123456789-0123456789-abcdef",
-    GEMINI_API_KEY: "test", GEMINI_API_BASE: `http://127.0.0.1:${GEM_PORT}`, GEMINI_MODELS: "gemini-test",
+    VISION_API_KEY: "test", VISION_BASE_URL: `http://127.0.0.1:${VISION_PORT}`, VISION_MODELS: "vision-test",
     CLIMATE_API_BASE: `http://127.0.0.1:${CLIM_PORT}`,
     SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SMTP_PORT), SMTP_SECURE: "false", SMTP_IGNORE_TLS: "true", SMTP_USER: "", SMTP_PASS: "",
     EMAIL_FROM: "Umurima <alerts@umurima.test>", APP_URL: BASE, BOOTSTRAP_ADMIN_EMAIL: "boss@test.rw",
@@ -191,7 +221,7 @@ const demoServer = spawn(process.execPath, [path.join(root, "scripts/dev-server.
   cwd: root,
   env: {
     ...process.env, PORT: String(PORT + 1), DATABASE_URL: DB, JWT_SECRET: "test-secret-0123456789-0123456789-abcdef",
-    GEMINI_API_KEY: "test", GEMINI_API_BASE: `http://127.0.0.1:${GEM_PORT}`, GEMINI_MODELS: "gemini-test",
+    VISION_API_KEY: "test", VISION_BASE_URL: `http://127.0.0.1:${VISION_PORT}`, VISION_MODELS: "vision-test",
     CLIMATE_API_BASE: `http://127.0.0.1:${CLIM_PORT}`,
     EMAIL_FROM: "Umurima <alerts@umurima.test>", APP_URL: DEMO_BASE,
     GMAIL_USER: "", GMAIL_APP_PASSWORD: "", SMTP_HOST: "", DEMO_MODE: "1",
@@ -605,6 +635,108 @@ try {
     assert.ok(d.reply.length > 0);
   });
 
+  console.log("Our own assistant (no model, no network)");
+  await step("it answers a crop question from the app's own notes, without calling the photo provider", async () => {
+    const before = visionCalls;
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "How do I scout my beans?" }], crop: "beans", lang: "en",
+    }), 200);
+    assert.match(d.reply, /scout/i);
+    assert.match(d.reply, /bean/i);
+    assert.match(d.reply, /twenty plants|20 plants/i, "the W-pattern method is our own content");
+    assert.equal(visionCalls, before, "a chat question must not reach the photo provider");
+  });
+  await step("the same question gets the same answer twice (deterministic, no sampling)", async () => {
+    const ask = () => f1.post("/api/chat", { messages: [{ role: "user", text: "When is spraying worth it?" }], crop: "maize", lang: "en" });
+    const [a, b] = [expect(await ask(), 200), expect(await ask(), 200)];
+    assert.equal(a.reply, b.reply);
+    assert.match(a.reply, /label/i);
+  });
+  await step("Kinyarwanda in, Kinyarwanda out, even when the page is in English", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "Nsuzuma nte ibigori byanjye?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /Suzuma/);
+    assert.match(d.reply, /ibigori/i);
+    assert.doesNotMatch(d.reply, /^Scout/);
+  });
+  await step("a dose question is refused and the label is named instead", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "How much insecticide do I mix per litre?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /label/i);
+    assert.doesNotMatch(d.reply, /\d+\s?(ml|g|kg|litre|liter)/i, "no invented quantity");
+  });
+  await step("it explains the scan on the page and calls it an estimate, not a diagnosis", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "Explain my last scan" }], crop: "maize", lang: "en",
+      context: { stage: "moderate", pest: "fall armyworm", affectedArea: "window-pane damage in the whorl", recommendation: "hand-pick larvae", riskLevel: "high" },
+    }), 200);
+    assert.match(d.reply, /fall armyworm/i);
+    assert.match(d.reply, /moderate/i);
+    assert.match(d.reply, /estimate|diagnosis/i);
+  });
+  await step("a question outside crop protection gets an honest answer, not a guess", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "What is the market price of maize today?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /prices|markets/i);
+    assert.match(d.reply, /crop protection/i);
+  });
+  await step("it never tells a farmer to uproot plants on the strength of a photo", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "Should I uproot the sick plants?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /confirm|advisor/i);
+    assert.doesNotMatch(d.reply, /^(yes,? )?pull (them|the plants) out/i);
+  });
+  await step("the existing GEMINI_API_KEY still scans, through the same seam", async () => {
+    const { detectImage, visionProvider } = await import(new URL("../lib/vision.js", import.meta.url).href);
+    const saved = { v: process.env.VISION_API_KEY, g: process.env.GEMINI_API_KEY, b: process.env.GEMINI_API_BASE, m: process.env.GEMINI_MODELS };
+    delete process.env.VISION_API_KEY;
+    process.env.GEMINI_API_KEY = "test";
+    process.env.GEMINI_API_BASE = `http://127.0.0.1:${VISION_PORT}`;
+    process.env.GEMINI_MODELS = "gemini-test";
+    try {
+      assert.equal(visionProvider(), "gemini", "the Gemini dialect is used while no VISION_API_KEY is set");
+      const d = await detectImage({ image: img("severe"), mediaType: "image/jpeg", lang: "en", crop: "maize" });
+      assert.equal(d.result.pest, "fall armyworm");
+      assert.equal(d.result.stage, "severe");
+      assert.equal(d.model, "gemini-test", "the model name is reported back for the scan record");
+    } finally {
+      for (const [k, v] of [["VISION_API_KEY", saved.v], ["GEMINI_API_KEY", saved.g], ["GEMINI_API_BASE", saved.b], ["GEMINI_MODELS", saved.m]]) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
+    }
+  });
+  await step("VISION_API_KEY wins over the Gemini fallback, and health reports the provider", async () => {
+    const { visionProvider } = await import(new URL("../lib/vision.js", import.meta.url).href);
+    const saved = process.env.VISION_API_KEY;
+    process.env.VISION_API_KEY = "test";
+    try { assert.equal(visionProvider(), "openai"); }
+    finally { if (saved === undefined) delete process.env.VISION_API_KEY; else process.env.VISION_API_KEY = saved; }
+    const h = expect(await admin.get("/api/admin?action=health"), 200);
+    assert.equal(h.assistant, true, "the assistant is always ready: it is our own code");
+    assert.equal(h.vision, true);
+    assert.ok(["openai", "gemini"].includes(h.visionProvider), "health names the photo provider: " + h.visionProvider);
+  });
+  await step("with no vision key at all, photo analysis fails with a clear 503 instead of crashing", async () => {
+    const { detectImage } = await import(new URL("../lib/vision.js", import.meta.url).href);
+    const saved = { v: process.env.VISION_API_KEY, g: process.env.GEMINI_API_KEY };
+    delete process.env.VISION_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      await assert.rejects(
+        () => detectImage({ image: img("severe"), mediaType: "image/jpeg", lang: "en", crop: "maize" }),
+        (err) => err.status === 503 && /VISION_API_KEY|GEMINI_API_KEY/.test(err.message)
+      );
+    } finally {
+      for (const [k, v] of [["VISION_API_KEY", saved.v], ["GEMINI_API_KEY", saved.g]]) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
+    }
+  });
+
   console.log("Assistant on every page");
   await step("the floating assistant is wired into the app pages and translated", async () => {
     const fs = await import("node:fs/promises");
@@ -773,7 +905,7 @@ try {
   server.kill();
   demoServer.kill();
   try { smtp.close(); } catch {}
-  gemini.close();
+  vision.close();
   climate.close();
   await pool.end();
 }

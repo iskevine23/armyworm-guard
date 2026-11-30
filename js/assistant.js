@@ -5,7 +5,7 @@
    the page gives up that strip of width, so it never sits on top of what you are reading; on a
    tablet it floats in the corner; on a phone it is the whole screen.
 
-   The assistant needs an account (it spends the Gemini quota), so a signed-out visitor gets a
+   The assistant needs an account (it keeps a history and reaches an advisor), so a signed-out visitor gets a
    short explanation and a way in, never a dead end. Nothing is stored: the conversation lives in
    this page load only, and the server keeps no transcript.
 

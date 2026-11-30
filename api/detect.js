@@ -2,13 +2,15 @@
 // body: { image: "<base64 string, no data-uri prefix>", mediaType: "image/jpeg", crop: "maize", lang: "en" }
 // returns: { pestDetected, pest, confidence, stage, affectedArea, recommendation, crop, model }
 //
-// Thin wrapper around lib/gemini.js so the public endpoint and /api/scans share ONE prompt.
-// The prompt itself now comes from lib/crops.js, so every supported crop gets its own pest list.
-// Models can be changed from Vercel without editing code:
-//   GEMINI_MODELS  comma-separated, tried in order
-//                  (default gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.1-flash-lite)
+// Thin wrapper around lib/vision.js so the public endpoint and /api/scans share ONE prompt.
+// The prompt itself comes from lib/crops.js, so every supported crop gets its own pest list.
+// The vision provider can be changed from Vercel without editing code:
+//   VISION_BASE_URL  any OpenAI-compatible base URL (default https://openrouter.ai/api/v1)
+//   VISION_MODEL     model id (default qwen/qwen2.5-vl-72b-instruct)
+//   VISION_MODELS    comma-separated list, tried in order
+// Without VISION_API_KEY this answers 503 and the UI falls back to the guided self-check.
 
-import { detectImage } from "../lib/gemini.js";
+import { detectImage } from "../lib/vision.js";
 import { getCrop } from "../lib/crops.js";
 
 export default async function handler(req, res) {

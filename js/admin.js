@@ -17,7 +17,8 @@ async function renderOverview() {
       hl.dbError ? `not reachable (${hl.dbError.code || 'error'}) — ${hl.dbError.message}` : 'not reachable — check DATABASE_URL',
       hl.dbHelp || ''),
     item(hl.email, 'Email', (hl.emailProvider || '') + (hl.emailFrom ? ' · from ' + hl.emailFrom : ''), 'not configured — set SMTP_* or GMAIL_* variables'),
-    item(hl.gemini, 'AI (Gemini)', 'configured', 'GEMINI_API_KEY missing'),
+    item(hl.assistant, 'Assistant', 'ready · runs in the app, no API key', 'unavailable'),
+    item(hl.vision, 'Photo analysis', 'configured · ' + (hl.visionProvider === 'gemini' ? 'Google Gemini' : hl.visionProvider || 'unknown provider'), 'not configured — set VISION_API_KEY (or GEMINI_API_KEY)'),
     item(!!hl.appUrl, 'APP_URL', hl.appUrl || '', 'not set — email links use the request address'));
 
   const users = st.users;

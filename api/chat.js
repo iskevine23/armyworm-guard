@@ -2,11 +2,12 @@
 // body: { messages: [{ role: "user" | "model", text }], context?: { stage, pest, affectedArea, recommendation, riskLevel }, crop, lang }
 // returns: { reply }
 //
-// The crop-protection assistant (crop-specific knowledge comes from lib/crops.js). Logged-in users only, with a per-user daily limit
-// (Admin > Settings), so the public cannot spend the Gemini quota.
+// The crop-protection assistant. The answer is computed by lib/brain.js from the knowledge this
+// app ships (crops, pests, nutrient notes, agronomy rules) — no model, no API key, no per-question
+// cost. The daily limit is kept only as an abuse brake on the endpoint; it rations nothing.
 import { api } from "../lib/http.js";
 import { getUser } from "../lib/auth.js";
-import { chatReply } from "../lib/gemini.js";
+import { chatReply } from "../lib/brain.js";
 import { getSettings, rateLimit } from "../lib/system.js";
 
 export default api(
