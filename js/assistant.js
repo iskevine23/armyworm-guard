@@ -1,9 +1,9 @@
 /* The assistant, one tap away on every page.
 
-   Two shapes, because the pages are not the same:
-   - on the farmer dashboard the chat already exists as the "Assistant" tab, so the floating
-     button takes you there instead of opening a second chat with its own history;
-   - everywhere else it opens a small panel with the same behaviour as that tab.
+   There is exactly one chat, and it is this panel: tapping the button opens it on the page you are
+   already on, with no navigation and no tab switch. On a wide screen it docks to the right edge and
+   the page gives up that strip of width, so it never sits on top of what you are reading; on a
+   tablet it floats in the corner; on a phone it is the whole screen.
 
    The assistant needs an account (it spends the Gemini quota), so a signed-out visitor gets a
    short explanation and a way in, never a dead end. Nothing is stored: the conversation lives in
@@ -13,7 +13,6 @@
 (function () {
   'use strict';
 
-  const onDashboard = !!document.getElementById('view-assistant');
   const history = [];           // [{ role: 'user'|'model', text }]
   const MAX_TURNS = 7;          // same window the dashboard chat sends
   let panel, fab, log, input, send, chips, lockedBox, rowBox;
@@ -66,13 +65,6 @@
     fab.addEventListener('click', onFab);
 
     document.body.appendChild(fab);
-
-    if (onDashboard) {
-      // the chat already lives on this page: the button is a shortcut, not a second chat
-      fab.classList.add('assist-fab-link');
-      refresh();
-      return;
-    }
 
     panel = document.createElement('aside');
     panel.id = 'assistPanel';
@@ -163,6 +155,12 @@
     refresh();
     watchModals();
     applySize();
+
+    // old links (farmer.html#assistant, emails, the palette) still open the same panel
+    if (location.hash === '#assistant') openPanel();
+    window.addEventListener('hashchange', () => {
+      if (location.hash === '#assistant' && panel.hidden) openPanel();
+    });
   }
 
   // A modal is a decision the page wants you to finish: the floating button gets out of its way.
@@ -186,20 +184,33 @@
     return window.innerWidth < 720;
   }
 
+  // Wide enough for a 384 px rail to be worth the space it takes from the page.
+  function isWide() {
+    return window.innerWidth >= 1024;
+  }
+
   function applySize() {
     if (!panel || !expand) return;
     const open = !panel.hidden;
-    const full = isNarrow() || fullPref;   // a phone has no corner to speak of
+    const narrow = isNarrow();
+    const full = narrow || fullPref;              // a phone has no corner to speak of
+    // on a wide screen the panel takes a slice of the page instead of a slice of the content
+    const docked = !narrow && isWide() && !fullPref;
     panel.classList.toggle('is-fullscreen', full);
+    panel.classList.toggle('is-docked', docked);
     // the toggle is pointless where the panel already fills the screen
-    expand.hidden = isNarrow();
+    expand.hidden = narrow;
     expand.innerHTML = full ? SHRINK_ICON : EXPAND_ICON;
     expand.setAttribute('aria-pressed', String(full));
-    expand.setAttribute('aria-label', t2(full ? 'assistantShrink' : 'assistantExpand'));
-    expand.setAttribute('title', t2(full ? 'assistantShrink' : 'assistantExpand'));
+    // leaving full screen goes back to the side on a wide screen, to the corner otherwise
+    const awayKey = isWide() ? 'assistantDock' : 'assistantShrink';
+    expand.setAttribute('aria-label', t2(full ? awayKey : 'assistantExpand'));
+    expand.setAttribute('title', t2(full ? awayKey : 'assistantExpand'));
     back.hidden = !(full && open);
     // behind a full-screen panel the page must not scroll, and the button is not needed
     document.body.classList.toggle('assist-locked', full && !!open);
+    // a docked panel owns the right-hand strip, so the page makes room for it
+    document.body.classList.toggle('assist-docked', docked && !!open);
   }
 
   function toggleFull() {
@@ -217,7 +228,6 @@
     fab.setAttribute('title', t2('assistantOpen'));
     const label = fab.querySelector('.assist-fab-label');
     if (label) label.textContent = t2('assistantOpen');
-    if (onDashboard) return;
 
     panel.querySelector('#assistTitle').textContent = t2('assistantTitle');
     panel.querySelector('#assistClose').setAttribute('aria-label', t2('assistantClose'));
@@ -311,12 +321,6 @@
   /* ---------- opening and closing ---------- */
 
   function onFab() {
-    if (onDashboard) {
-      location.hash = 'assistant';
-      const box = document.getElementById('chatInput');
-      if (box) setTimeout(() => box.focus({ preventScroll: true }), 60);
-      return;
-    }
     if (panel.hidden) openPanel(); else closePanel(true);
   }
 
@@ -324,6 +328,7 @@
     // a scan may have finished since the panel was last built, so refresh the examples first
     refresh();
     panel.hidden = false;
+    document.body.classList.remove('assist-locked'); // a stale lock must not survive the reopen
     applySize();
     fab.classList.add('is-open');
     fab.setAttribute('aria-expanded', 'true');
@@ -346,6 +351,7 @@
     panel.hidden = true;
     if (back) back.hidden = true;
     document.body.classList.remove('assist-locked');
+    document.body.classList.remove('assist-docked');
     applySize();
     fab.classList.remove('is-open');
     fab.setAttribute('aria-expanded', 'false');
@@ -416,5 +422,10 @@
   else mount();
 
   // let other scripts refresh the widget after a scan or a language change
-  window.Assistant = { refresh: () => { if (fab) refresh(); }, open: () => { if (panel && panel.hidden) openPanel(); } };
+  window.Assistant = {
+    refresh: () => { if (fab) refresh(); },
+    open: () => { if (panel && panel.hidden) openPanel(); },
+    close: () => { if (panel && !panel.hidden) closePanel(true); },
+    toggle: () => { if (!panel) return; if (panel.hidden) openPanel(); else closePanel(true); },
+  };
 })();

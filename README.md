@@ -199,12 +199,24 @@ A round button sits bottom-right on the homepage, the farmer dashboard and the a
 dashboards. It is one file, injected at load, so there is no markup to keep in sync across four
 pages.
 
-It appears in one of two shapes:
+**There is exactly one chat, and it opens where you are.** Tapping the button — or the "Ask the
+assistant" button in a scan result, or the palette entry — opens the panel over the page you are
+reading: no tab switch, no reload, nothing to come back from. The dashboard no longer carries a
+second chat of its own; that was two histories, two quota spends and one confusing choice.
 
-- **farmer dashboard** — the chat already exists as the **Assistant** tab, so the button jumps
-  there and focuses the input. A second chat with its own history would be worse than no button.
-- **everywhere else** — it opens a small panel with the same behaviour: message log, example
-  questions, disclaimer, and the same `/api/chat` call.
+**It does not sit on top of the content.** The shape follows the screen:
+
+- **1024 px and wider** — the panel docks to the right edge and the page gives up exactly that
+  strip of width (`body.assist-docked` reserves 384 px), so the text you are reading re-centres
+  beside it instead of disappearing underneath. No backdrop, no scroll lock: the page stays usable
+  while you talk.
+- **720–1023 px** — the strip is not worth its width, so the panel floats in the corner, as before.
+- **under 720 px** — it is the whole screen (full viewport height, safe-area padding, page scroll
+  locked), because a phone has no corner to spare.
+
+A **Fill the screen** button in the header still gives the big overlay anywhere it fits, and on a
+wide screen it turns into **Back to the side**. The choice is remembered, and crossing a breakpoint
+re-applies it automatically. `farmer.html#assistant` (old links, emails) opens the same panel.
 
 Things it gets right without being asked:
 
@@ -213,10 +225,6 @@ Things it gets right without being asked:
 - it speaks the page's language, and follows the language selector if you change it
 - the assistant needs an account (it spends the Gemini quota), so a signed-out visitor gets a short
   explanation and **Create a free account / Log in** buttons — never a dead end
-- **it sizes itself to the screen**: on a phone the panel *is* the screen (full viewport height,
-  safe-area padding, page scroll locked, FAB hidden behind it); on a tablet or desktop it is a
-  corner panel with a **Fill the screen** button in its header. The choice is remembered, and
-  crossing the 720 px line switches automatically.
 - it hides itself while a modal is open, and stays out of the way on phones (icon only,
   reduced-motion respected)
 - the conversation lives in that page load only; the server keeps no transcript

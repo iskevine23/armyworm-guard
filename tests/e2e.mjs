@@ -619,15 +619,20 @@ try {
       assert.equal(hits, 2, key + " exists in both languages");
     }
     const widget = await read("js/assistant.js");
-    assert.match(widget, /view-assistant/, "the dashboard reuses its own chat instead of a second one");
-    // one chat log on the dashboard, and the widget never posts anywhere but /api/chat
-    assert.equal(((await read("farmer.html")).match(/id="chatLog"/g) || []).length, 1, "a single chat log");
+    // one assistant, one chat: the panel opens in place instead of switching to another tab
+    assert.doesNotMatch(await read("farmer.html"), /id="view-assistant"/, "the dashboard has no second chat view");
+    assert.doesNotMatch(await read("farmer.html"), /id="chatLog"/, "the dashboard has no chat log of its own");
+    assert.match(await read("js/farmer.js"), /askAiBtn[\s\S]{0,200}Assistant\.open/, "Ask the assistant opens the panel in place");
     assert.equal((widget.match(/\/api\/\w+/g) || []).join(","), "/api/chat", "the widget only talks to the assistant API");
-    // the size behaviour lives in one place: phones fill the screen, big screens follow the toggle
+    // the size behaviour lives in one place: phones fill the screen, a wide screen docks
     assert.match(widget, /is-fullscreen/, "the full-screen class exists");
     assert.match(widget, /assistFull/, "the chosen size is remembered");
+    assert.match(widget, /is-docked/, "the panel can dock beside the page");
+    assert.match(widget, /assist-docked/, "the page makes room for a docked panel");
     const css = await read("css/style.css");
     assert.match(css, /\.assist-panel\.is-fullscreen/, "the stylesheet has the full-screen rules");
+    assert.match(css, /\.assist-panel\.is-docked/, "the stylesheet has the docked rules");
+    assert.match(css, /body\.assist-docked\{[^}]*padding-right/, "the page reserves the strip the panel uses");
     assert.match(css, /max-width: 719px[\s\S]{0,400}100dvh/, "phones use the whole viewport height");
   });
 
