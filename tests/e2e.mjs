@@ -644,6 +644,8 @@ try {
     assert.match(page, /function runDemo\(/, "the demo has its own controller");
     assert.match(page, /is-scanning/, "the leaf shows a scanning state");
     assert.match(page, /renderRibbon/, "the crop ribbon is filled from the crop list");
+    // the server sends the crop list after the first paint: the ribbon must be rebuilt then
+    assert.match(page, /function onCropChoicesLoaded\(\)[\s\S]{0,120}renderRibbon/, "the ribbon follows the async crop list");
     for (const f of ["index.html", "farmer.html", "advisor.html", "admin.html", "login.html"]) {
       assert.match(await read(f), /js\/command\.js/, f + " loads the palette");
     }
