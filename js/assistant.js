@@ -248,6 +248,8 @@
   }
 
   async function openPanel() {
+    // a scan may have finished since the panel was last built, so refresh the examples first
+    refresh();
     panel.hidden = false;
     fab.classList.add('is-open');
     fab.setAttribute('aria-expanded', 'true');
