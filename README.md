@@ -88,7 +88,7 @@ What changed with it:
 
 - `scans.crop` and `scans.pest_label` are stored, so reports can be filtered (`?crop=beans`) and
   exported per crop. Unknown or missing crop falls back to `maize`, so old clients keep working.
-- The Gemini prompt is built from the crop: maize still looks for fall armyworm, beans look for bean
+- The photo prompt is built from the crop: maize still looks for fall armyworm, beans look for bean
   fly, anthracnose, rust and blight, coffee looks for berry disease and leaf rust, and so on. The
   answer now includes `pest`, the most likely cause by name.
 - Outbreak clusters are **per crop**: three bean reports can no longer complete a maize cluster, and
@@ -113,7 +113,7 @@ The honesty rules are in the code, not just in the docs:
 - every result ends with the same caution: a photo can only suggest it, so confirm with a soil test
   or the district agronomist **before buying fertilizer**
 - the app never states a fertilizer dose; it points to the advisor for the rate
-- the assistant is given the same instruction, so it cannot invent a dose either
+- the assistant's own answers carry the same rule, so it cannot invent a dose either
 - the fix text is written by us and reviewed per language — the model only names the nutrient and
   describes the pattern it saw, so it cannot hallucinate a product or a rate
 
@@ -202,7 +202,7 @@ pages.
 **There is exactly one chat, and it opens where you are.** Tapping the button — or the "Ask the
 assistant" button in a scan result, or the palette entry — opens the panel over the page you are
 reading: no tab switch, no reload, nothing to come back from. The dashboard no longer carries a
-second chat of its own; that was two histories, two quota spends and one confusing choice.
+second chat of its own; that was two histories and one confusing choice.
 
 **It does not sit on top of the content.** The shape follows the screen:
 
@@ -222,8 +222,11 @@ Things it gets right without being asked:
 
 - it carries the **scan the page is showing** (stage, pest, affected area, the flagged nutrient) as
   context, so "explain this" works on the homepage right after a photo
-- it speaks the page's language, and follows the language selector if you change it
-- the assistant needs an account (it spends the Gemini quota), so a signed-out visitor gets a short
+- it speaks the page's language, and follows the language selector if you change it — and if you
+  type Kinyarwanda into an English page it answers in Kinyarwanda
+- it answers instantly and costs nothing per question: the reply is computed in the same serverless
+  function, from the app's own notes (`lib/brain.js` below)
+- the assistant needs an account (it keeps a history and can reach an advisor), so a signed-out visitor gets a short
   explanation and **Create a free account / Log in** buttons — never a dead end
 - it hides itself while a modal is open, and stays out of the way on phones (icon only,
   reduced-motion respected)
@@ -232,6 +235,37 @@ Things it gets right without being asked:
 To open the assistant to visitors without an account, the change is in `api/chat.js` (drop
 `auth: "any"` and add an IP rate limit like `api/scans.js` does) — the widget then hides the locked
 state by itself, because it only asks whether the session exists.
+
+### What answers the question (`lib/brain.js`)
+
+The assistant is **ours**: no model, no API key, no network call, no per-question cost. `lib/brain.js`
+matches the question against a small topic set — scouting, damage stages, spraying and label safety,
+neem and botanicals, yellow leaves and nutrient shortages, the scan on the page, fall armyworm,
+weather risk, spread risk, prevention, reaching an advisor, what the app is — and answers in wording
+this repository owns, in English or Kinyarwanda.
+
+Everything it says comes from data that is already here: the 13-crop catalog (`lib/crops.js`), the
+nutrient notes (`lib/nutrients.js`) and the agronomy rules the rest of the app applies. The scan the
+page is showing is passed in as context, so "explain this" works right after a photo. The same
+question always gets the same answer.
+
+It is deliberately small and honest:
+
+- outside crop protection (prices, markets, loans) it says so, and offers what it can do instead
+- it never gives a pesticide or fertilizer dose — it names the label, the agro-dealer and the sector
+  agronomist
+- it never calls a photo a diagnosis, and never tells a farmer to uproot plants on the strength of one
+- it says plainly that it answers from the app's notes rather than from an outside AI
+
+To teach it something, add a topic to `TOPICS` in `lib/brain.js`: keywords in both languages plus a
+reply function that can use the crop and the scan. No prompt, no deploy knob, no budget line.
+
+**Photos are the one part that still needs a vision model**, and it sits behind `lib/vision.js`: one
+OpenAI-compatible call (`POST {VISION_BASE_URL}/chat/completions` with an `image_url` part), so
+OpenRouter, Groq, Mistral, Together, a self-hosted vLLM or Ollama's `/v1` all work by changing three
+variables. Defaults: OpenRouter with `qwen/qwen2.5-vl-72b-instruct`. With no `VISION_API_KEY`,
+`/api/scans` answers 503 with a clear message and the scan page falls back to the self-check questions
+instead of breaking. Moving to a self-hosted vision model later is a change of `VISION_BASE_URL`.
 
 ## A page that answers back (`js/motion.js`, `js/command.js`, `css/style.css`)
 
@@ -288,7 +322,7 @@ DEMO_MODE=1
 DATABASE_URL=<a separate Postgres/Supabase/Neon database>
 DATABASE_SSL=no-verify        # only if your provider needs it
 JWT_SECRET=<random>
-GEMINI_API_KEY=<same key>
+VISION_API_KEY=<same key>
 APP_URL=https://armyworm-guard-demo.vercel.app
 # deliberately NOT set: GMAIL_*, SMTP_*
 ```
@@ -322,14 +356,16 @@ api/chat.js           assistant (logged in)       api/alert.js  send a result to
 api/climate.js        NASA POWER field conditions (rain, soil, heat, disease risk)
 api/demo.js           demo deployment: status and the no-login role switcher
 api/predict-spread.js unchanged public calculation
-lib/                  database, auth, mailer, outbreak engine, access rules, Gemini, validation
+lib/                  database, auth, mailer, outbreak engine, access rules, vision, validation
+lib/brain.js          the assistant: topics, matching and answers — no model, no network
+lib/vision.js         leaf photo analysis behind a provider seam (any OpenAI-compatible API)
 lib/crops.js          crop catalog: names, pests, water need, heat limit (add a crop here)
 lib/climate.js        NASA POWER client, climatology maths, caching, advisories
 lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route policy
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin
-tests/e2e.mjs         65 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         73 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
@@ -342,7 +378,7 @@ Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
 3. **Email**: create an account with an SMTP provider and verify your sending domain or address.
    Brevo and Resend have free tiers; Gmail with an app password works for a small pilot.
 4. **Environment variables**: Settings → Environment Variables. Add everything marked REQUIRED in
-   `.env.example`: `JWT_SECRET`, `GEMINI_API_KEY`, `APP_URL`, `BOOTSTRAP_ADMIN_EMAIL`, and the
+   `.env.example`: `JWT_SECRET`, `VISION_API_KEY`, `APP_URL`, `BOOTSTRAP_ADMIN_EMAIL`, and the
    `SMTP_*` + `EMAIL_FROM` values (or `GMAIL_*`). Keep `TELEGRAM_BOT_TOKEN` if you used it before.
 5. **Redeploy** (Deployments → ⋯ → Redeploy). The tables are created on the first request.
 6. Open the site → **Sign up** with the `BOOTSTRAP_ADMIN_EMAIL` address → you are the administrator.
@@ -412,12 +448,12 @@ every page that touches the database fails, and `/api/admin?action=health` repor
 
 ```bash
 npm install
-cp .env.example .env          # fill in DATABASE_URL, JWT_SECRET, GEMINI_API_KEY, email
+cp .env.example .env          # fill in DATABASE_URL, JWT_SECRET, VISION_API_KEY, email
 npm run migrate
 npm run dev                   # http://localhost:3000  (no Vercel account needed)
 ```
 
-Tests (uses a throwaway database, which is wiped, a local SMTP server and a stand-in for the Gemini API):
+Tests (uses a throwaway database, which is wiped, a local SMTP server and a stand-in for the vision API):
 
 ```bash
 TEST_DATABASE_URL=postgres://user:pass@localhost:5432/armyworm_test npm test
@@ -433,12 +469,12 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/armyworm_test npm test
 - Rate limits (stored in the database): login, sign-up, password reset, public scans per IP,
   scans and assistant questions per user. Admins can change the usage limits.
 - No secret is ever sent to the browser. The old public `/api/detect` (anyone could spend your
-  Gemini quota) and the open email relay in `/api/alert` were removed / locked to logged-in users.
+  photo quota) and the open email relay in `/api/alert` were removed / locked to logged-in users.
 - Visitors' unclaimed scans are deleted after 48 hours.
 
 ## Honest limits
 
-- The leaf result is an AI estimate with no measured accuracy yet; outbreak alerts built on it are
+- The leaf result is a vision-model estimate with no measured accuracy yet; outbreak alerts built on it are
   *suspected* until an advisor checks the field.
 - Spread risk is still the rule-based heuristic, now fed with every farmer's reports instead of one phone.
 - One person creating several accounts could still look like several farmers. Watch the Users
@@ -446,4 +482,5 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/armyworm_test npm test
 - Scan history saved on phones by v1 stays on those phones; it is not imported.
 - New Kinyarwanda text was written quickly. Ask a Kinyarwanda speaker and an agronomist to review
   `js/i18n.js`. Advisor and admin screens are English only.
-- Photos and chat text go to Google Gemini; read the Gemini API terms before real farmers use it.
+- Photos go to whichever vision provider you configure (`VISION_*`) — read that provider's terms
+  before real farmers use it. Chat text goes nowhere: `lib/brain.js` answers in the app.

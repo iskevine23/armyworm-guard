@@ -9,7 +9,7 @@
 import { api, HttpError, num, oneOf, id as idField, paging, str } from "../lib/http.js";
 import { one, many, query } from "../lib/db.js";
 import { getUser, randomToken, sha256 } from "../lib/auth.js";
-import { detectImage } from "../lib/gemini.js";
+import { detectImage } from "../lib/vision.js";
 import { predictSpread } from "../lib/spread.js";
 import { evaluateScan, scanQualifies } from "../lib/outbreak.js";
 import { getSettings, rateLimit, logActivity, housekeeping } from "../lib/system.js";

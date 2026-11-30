@@ -1,7 +1,8 @@
 // End-to-end test of the whole system against a real PostgreSQL database and a real SMTP server.
 //
-// It starts: a local SMTP server that records every email it receives, a stand-in for the Gemini
-// HTTP API (so tests are repeatable and free), and the dev server. Then it drives the API like the
+// It starts: a local SMTP server that records every email it receives, a stand-in for the vision
+// provider's OpenAI-compatible API (so tests are repeatable and free), and the dev server.
+// The chat assistant is ours (lib/brain.js) and reaches no network at all, so it is tested as code. Then it drives the API like the
 // browser does: public scan, registration, roles, help requests, replies, outbreak detection,
 // permissions, settings, password reset and reports.
 //
@@ -18,7 +19,7 @@ import { SMTPServer } from "smtp-server";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { console.error("Set TEST_DATABASE_URL (a throwaway database; it is wiped)."); process.exit(1); }
-const PORT = 3100, SMTP_PORT = 2526, GEM_PORT = 4012, CLIM_PORT = 4013;
+const PORT = 3100, SMTP_PORT = 2526, VISION_PORT = 4012, CLIM_PORT = 4013;
 const BASE = `http://127.0.0.1:${PORT}`;
 
 /* ---------- SMTP sink ---------- */
@@ -42,18 +43,32 @@ function decodeMime(s) {
 }
 const mailsTo = (addr) => inbox.filter((m) => m.to.includes(addr.toLowerCase()));
 
-/* ---------- Gemini stand-in: the "photo" text decides the answer ---------- */
-const gemini = http.createServer((req, res) => {
+/* ---------- vision stand-in: the "photo" text decides the answer ----------
+   Speaks the OpenAI chat-completions dialect, which is what lib/vision.js sends.
+   A request to anything but POST /chat/completions fails, so a regression back to a
+   provider-specific endpoint shows up here instead of in production. */
+let visionCalls = 0;
+const vision = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
+    const send = (status, obj) => {
+      res.statusCode = status;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(obj));
+    };
+    if (req.method !== "POST" || !/\/chat\/completions$/.test(req.url)) return send(404, { error: "not found" });
+    visionCalls++;
     const j = JSON.parse(body);
-    const parts = j.contents?.[0]?.parts || [];
-    const img = parts.find((p) => p.inline_data);
+    const msgs = j.messages || [];
+    const system = msgs.find((m) => m.role === "system")?.content || "";
+    const user = msgs.find((m) => m.role === "user")?.content || [];
+    const prompt = system + " " + (Array.isArray(user) ? user.map((c) => c.text || "").join(" ") : String(user));
+    const imagePart = Array.isArray(user) ? user.find((c) => c.type === "image_url") : null;
+    const url = imagePart?.image_url?.url || "";
+    const label = url.startsWith("data:") ? Buffer.from(url.split(",")[1] || "", "base64").toString("utf8") : "";
     let text;
-    if (img) {
-      const label = Buffer.from(img.inline_data.data, "base64").toString("utf8");
-      const prompt = parts.find((p) => p.text)?.text || "";
+    if (label) {
       if (label.startsWith("streak")) {
         // "streak virus|both <stage>" -> yellow streaks the model may read as maize streak virus
         const mode = label.split(/[\s-]+/)[1] || "both";
@@ -91,8 +106,7 @@ const gemini = http.createServer((req, res) => {
     } else {
       text = "Scout 20 plants in a W pattern and check the whorls.";
     }
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
+    send(200, { model: j.model, choices: [{ index: 0, message: { role: "assistant", content: text } }] });
   });
 });
 
@@ -166,13 +180,13 @@ function expect(r, status, msg) {
 const pool = new pg.Pool({ connectionString: DB });
 await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
 await new Promise((r) => smtp.listen(SMTP_PORT, "127.0.0.1", r));
-await new Promise((r) => gemini.listen(GEM_PORT, "127.0.0.1", r));
+await new Promise((r) => vision.listen(VISION_PORT, "127.0.0.1", r));
 await new Promise((r) => climate.listen(CLIM_PORT, "127.0.0.1", r));
 const server = spawn(process.execPath, [path.join(root, "scripts/dev-server.mjs")], {
   cwd: root,
   env: {
     ...process.env, PORT: String(PORT), DATABASE_URL: DB, JWT_SECRET: "test-secret-0123456789-0123456789-abcdef",
-    GEMINI_API_KEY: "test", GEMINI_API_BASE: `http://127.0.0.1:${GEM_PORT}`, GEMINI_MODELS: "gemini-test",
+    VISION_API_KEY: "test", VISION_BASE_URL: `http://127.0.0.1:${VISION_PORT}`, VISION_MODELS: "vision-test",
     CLIMATE_API_BASE: `http://127.0.0.1:${CLIM_PORT}`,
     SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SMTP_PORT), SMTP_SECURE: "false", SMTP_IGNORE_TLS: "true", SMTP_USER: "", SMTP_PASS: "",
     EMAIL_FROM: "Umurima <alerts@umurima.test>", APP_URL: BASE, BOOTSTRAP_ADMIN_EMAIL: "boss@test.rw",
@@ -191,7 +205,7 @@ const demoServer = spawn(process.execPath, [path.join(root, "scripts/dev-server.
   cwd: root,
   env: {
     ...process.env, PORT: String(PORT + 1), DATABASE_URL: DB, JWT_SECRET: "test-secret-0123456789-0123456789-abcdef",
-    GEMINI_API_KEY: "test", GEMINI_API_BASE: `http://127.0.0.1:${GEM_PORT}`, GEMINI_MODELS: "gemini-test",
+    VISION_API_KEY: "test", VISION_BASE_URL: `http://127.0.0.1:${VISION_PORT}`, VISION_MODELS: "vision-test",
     CLIMATE_API_BASE: `http://127.0.0.1:${CLIM_PORT}`,
     EMAIL_FROM: "Umurima <alerts@umurima.test>", APP_URL: DEMO_BASE,
     GMAIL_USER: "", GMAIL_APP_PASSWORD: "", SMTP_HOST: "", DEMO_MODE: "1",
@@ -605,6 +619,72 @@ try {
     assert.ok(d.reply.length > 0);
   });
 
+  console.log("Our own assistant (no model, no network)");
+  await step("it answers a crop question from the app's own notes, without calling the photo provider", async () => {
+    const before = visionCalls;
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "How do I scout my beans?" }], crop: "beans", lang: "en",
+    }), 200);
+    assert.match(d.reply, /scout/i);
+    assert.match(d.reply, /bean/i);
+    assert.match(d.reply, /twenty plants|20 plants/i, "the W-pattern method is our own content");
+    assert.equal(visionCalls, before, "a chat question must not reach the photo provider");
+  });
+  await step("the same question gets the same answer twice (deterministic, no sampling)", async () => {
+    const ask = () => f1.post("/api/chat", { messages: [{ role: "user", text: "When is spraying worth it?" }], crop: "maize", lang: "en" });
+    const [a, b] = [expect(await ask(), 200), expect(await ask(), 200)];
+    assert.equal(a.reply, b.reply);
+    assert.match(a.reply, /label/i);
+  });
+  await step("Kinyarwanda in, Kinyarwanda out, even when the page is in English", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "Nsuzuma nte ibigori byanjye?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /Suzuma/);
+    assert.match(d.reply, /ibigori/i);
+    assert.doesNotMatch(d.reply, /^Scout/);
+  });
+  await step("a dose question is refused and the label is named instead", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "How much insecticide do I mix per litre?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /label/i);
+    assert.doesNotMatch(d.reply, /\d+\s?(ml|g|kg|litre|liter)/i, "no invented quantity");
+  });
+  await step("it explains the scan on the page and calls it an estimate, not a diagnosis", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "Explain my last scan" }], crop: "maize", lang: "en",
+      context: { stage: "moderate", pest: "fall armyworm", affectedArea: "window-pane damage in the whorl", recommendation: "hand-pick larvae", riskLevel: "high" },
+    }), 200);
+    assert.match(d.reply, /fall armyworm/i);
+    assert.match(d.reply, /moderate/i);
+    assert.match(d.reply, /estimate|diagnosis/i);
+  });
+  await step("a question outside crop protection gets an honest answer, not a guess", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "What is the market price of maize today?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /prices|markets/i);
+    assert.match(d.reply, /crop protection/i);
+  });
+  await step("it never tells a farmer to uproot plants on the strength of a photo", async () => {
+    const d = expect(await f1.post("/api/chat", {
+      messages: [{ role: "user", text: "Should I uproot the sick plants?" }], crop: "maize", lang: "en",
+    }), 200);
+    assert.match(d.reply, /confirm|advisor/i);
+    assert.doesNotMatch(d.reply, /^(yes,? )?pull (them|the plants) out/i);
+  });
+  await step("without VISION_API_KEY, photo analysis fails with a clear 503 instead of crashing", async () => {
+    const { detectImage } = await import(new URL("../lib/vision.js", import.meta.url).href);
+    const saved = process.env.VISION_API_KEY;
+    delete process.env.VISION_API_KEY;
+    await assert.rejects(
+      () => detectImage({ image: img("severe"), mediaType: "image/jpeg", lang: "en", crop: "maize" }),
+      (err) => err.status === 503 && /VISION_API_KEY/.test(err.message)
+    );
+    if (saved !== undefined) process.env.VISION_API_KEY = saved;
+  });
+
   console.log("Assistant on every page");
   await step("the floating assistant is wired into the app pages and translated", async () => {
     const fs = await import("node:fs/promises");
@@ -773,7 +853,7 @@ try {
   server.kill();
   demoServer.kill();
   try { smtp.close(); } catch {}
-  gemini.close();
+  vision.close();
   climate.close();
   await pool.end();
 }
