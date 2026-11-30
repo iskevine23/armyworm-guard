@@ -186,6 +186,116 @@ const Motion = (() => {
     return '<span class="' + cls + '"><span class="wave"></span><span class="core"></span></span>';
   }
 
+  /* ---------- a lamp that follows the pointer ---------- */
+  // One fixed element, moved with a transform, so nothing else on the page re-renders.
+  function lamp() {
+    if (reduce()) return;
+    let fine = true;
+    try { fine = window.matchMedia('(hover:hover) and (pointer:fine)').matches; } catch {}
+    if (!fine) return;
+    const el = document.createElement('div');
+    el.className = 'cursor-lamp';
+    el.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(el);
+    let x = window.innerWidth / 2, y = window.innerHeight * 0.3, cx = x, cy = y, raf = 0;
+    const paint = () => {
+      raf = 0;
+      cx += (x - cx) * 0.12;
+      cy += (y - cy) * 0.12;
+      el.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)';
+      if (Math.abs(x - cx) > 0.4 || Math.abs(y - cy) > 0.4) raf = requestAnimationFrame(paint);
+    };
+    addEventListener('pointermove', (e) => {
+      x = e.clientX; y = e.clientY;
+      el.classList.add('on');
+      if (!raf) raf = requestAnimationFrame(paint);
+    }, { passive: true });
+    addEventListener('pointerleave', () => el.classList.remove('on'), { passive: true });
+    paint();
+  }
+
+  /* ---------- buttons that lean towards the pointer ---------- */
+  function magnetic() {
+    if (reduce()) return;
+    let fine = true;
+    try { fine = window.matchMedia('(hover:hover) and (pointer:fine)').matches; } catch {}
+    if (!fine) return;
+    $all('[data-magnetic]').forEach((el) => {
+      const move = (e) => {
+        const r = el.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+        const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+        el.style.setProperty('--pull-x', (dx * 8).toFixed(1) + 'px');
+        el.style.setProperty('--pull-y', (dy * 6).toFixed(1) + 'px');
+      };
+      const reset = () => { el.style.setProperty('--pull-x', '0px'); el.style.setProperty('--pull-y', '0px'); };
+      el.addEventListener('pointermove', move, { passive: true });
+      el.addEventListener('pointerleave', reset, { passive: true });
+      el.addEventListener('blur', reset);
+    });
+  }
+
+  /* ---------- a card that leans in 3D, and drifts a little as you scroll ---------- */
+  function lean() {
+    if (reduce()) return;
+    let fine = true;
+    try { fine = window.matchMedia('(hover:hover) and (pointer:fine)').matches; } catch {}
+    const rest = (el) => {
+      const drift = el.style.getPropertyValue('--drift') || '0px';
+      return el.hasAttribute('data-drift') ? 'translate3d(0,' + drift + ',0)' : '';
+    };
+    if (fine) {
+      document.addEventListener('pointermove', (e) => {
+        const el = e.target.closest('[data-lean]');
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        const drift = el.style.getPropertyValue('--drift') || '0px';
+        el.style.transform = 'perspective(900px) rotateX(' + (-y * 5).toFixed(2) + 'deg) rotateY(' +
+          (x * 6).toFixed(2) + 'deg) translate3d(0,' + drift + ',0)';
+      }, { passive: true });
+      document.addEventListener('pointerout', (e) => {
+        const el = e.target.closest('[data-lean]');
+        if (el) el.style.transform = rest(el);
+      }, { passive: true });
+    }
+    // scrolling nudges the same elements, so the page feels layered
+    const items = $all('[data-drift]');
+    if (!items.length || !('IntersectionObserver' in window)) return;
+    let raf = 0;
+    const paint = () => {
+      raf = 0;
+      items.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const mid = r.top + r.height / 2 - window.innerHeight / 2;
+        const shift = Math.max(-26, Math.min(26, mid * -0.05));
+        el.style.setProperty('--drift', shift.toFixed(1) + 'px');
+      });
+    };
+    addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+    paint();
+  }
+
+  /* ---------- mark the nav link of the section on screen ---------- */
+  function sectionNav() {
+    const links = $all('.header-nav a[href^="#"]');
+    if (!links.length || !('IntersectionObserver' in window)) return;
+    const targets = links.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+    if (!targets.length) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        links.forEach((a) => {
+          const on = a.getAttribute('href') === '#' + entry.target.id;
+          if (on) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
+        });
+      });
+    }, { rootMargin: '-40% 0px -50% 0px' });
+    targets.forEach((t) => io.observe(t));
+  }
+
   /* ---------- hover tilt (subtle, pointer devices only) ---------- */
   function tilt() {
     if (reduce()) return;
@@ -211,10 +321,14 @@ const Motion = (() => {
     glow();
     scrollUi();
     tilt();
+    lamp();
+    magnetic();
+    lean();
+    sectionNav();
   }
 
   document.addEventListener('DOMContentLoaded', init);
-  return { reveal, counters, countUp, ring, gauge, spark, pulseIcon, reduce };
+  return { reveal, counters, countUp, ring, gauge, spark, pulseIcon, reduce, magnetic };
 })();
 
 if (typeof window !== 'undefined') window.Motion = Motion;

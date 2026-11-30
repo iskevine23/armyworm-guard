@@ -16,6 +16,8 @@ function applyLang() {
   refreshResultLabels();
   if (scannerHandle) scannerHandle.renderCropOptions();
   renderCropChips();
+  renderRibbon();
+  renderDemoText();
   if (condData) renderConditions(condData);
   renderAccountBar($('accountBar'), {
     showDashboardLink: true, loginLabel: t('btnLogin'), registerLabel: t('btnRegisterShort'),
@@ -65,6 +67,40 @@ function syncChips() {
   document.querySelectorAll('#cropChips button').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.crop === sel.value));
   });
+}
+
+/* ---------------- the crop ribbon under the hero ---------------- */
+
+// Two identical tracks scroll past each other, so the ribbon never shows a gap.
+function renderRibbon() {
+  const host = $('cropRibbon');
+  if (!host) return;
+  const make = (copy) => {
+    const track = h('div.ribbon-track');
+    if (copy) track.setAttribute('aria-hidden', 'true');
+    CROP_CHOICES.forEach((c) => {
+      const name = lang === 'rw' ? c.rw : c.en;
+      const pill = h('button.crop-pill', { type: 'button', 'aria-label': name + ' — ' + t('cmdScan') },
+        h('i'), name);
+      pill.dataset.crop = c.id;
+      if (!copy) {
+        pill.addEventListener('click', () => {
+          const sel = $('cropSelect');
+          if (!sel) return;
+          sel.value = c.id;
+          sel.dispatchEvent(new Event('change'));
+          syncChips();
+          scrollToSection('scout');
+        });
+      } else {
+        pill.tabIndex = -1;
+        pill.disabled = true;
+      }
+      track.appendChild(pill);
+    });
+    return track;
+  };
+  clear(host).append(make(false), make(true));
 }
 
 // scanner.js calls this once the crop list arrives from the server
@@ -153,6 +189,73 @@ function watchLoading() {
   }).observe(loading, { attributes: true, attributeFilter: ['style'] });
 }
 
+/* ---------------- the demo scan in the hero ----------------
+   A sample leaf is scanned on the device: a laser sweeps it, three short lines
+   explain what is happening, then a verdict slides in. No photo leaves the
+   phone and no API is called — it is a taste of the real thing, nothing more. */
+
+const DEMO_STEPS = ['demoStep1', 'demoStep2', 'demoStep3'];
+let demoBusy = false;
+let demoStepTimer = 0;
+let demoDoneTimer = 0;
+
+function renderDemoText() {
+  const conf = $('demoConf');
+  if (conf) conf.textContent = '87% ' + t('demoConfidence');
+  if (!demoBusy) {
+    const status = $('demoStatusText');
+    if (status) status.textContent = t('demoStep1');
+  }
+}
+
+function runDemo() {
+  const art = document.querySelector('.hero-art');
+  if (!art || demoBusy) return;
+  const result = $('demoResult');
+  const status = $('demoStatusText');
+  if (result) result.hidden = true;
+  art.classList.remove('is-done');
+  art.classList.add('is-scanning');
+  clearTimeout(demoDoneTimer);
+  clearInterval(demoStepTimer);
+  renderDemoText();
+
+  if (motionOff()) { finishDemo(); return; }
+  demoBusy = true;
+  let i = 0;
+  if (status) status.textContent = t(DEMO_STEPS[0]);
+  demoStepTimer = setInterval(() => {
+    i++;
+    if (i >= DEMO_STEPS.length) return;
+    if (status) status.textContent = t(DEMO_STEPS[i]);
+  }, 820);
+  demoDoneTimer = setTimeout(finishDemo, 2500);
+}
+
+function finishDemo() {
+  clearInterval(demoStepTimer);
+  const art = document.querySelector('.hero-art');
+  if (!art) return;
+  demoBusy = false;
+  art.classList.remove('is-scanning');
+  art.classList.add('is-done');
+  const result = $('demoResult');
+  if (result) result.hidden = false;
+  const ring = $('demoRing');
+  if (ring && typeof Motion !== 'undefined') Motion.ring(ring, 0.87);
+  if (result && !motionOff() && result.animate) {
+    result.animate(
+      [{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+      { duration: 420, easing: 'cubic-bezier(.22,.61,.36,1)' });
+  }
+}
+
+function scanMine() {
+  scrollToSection('scout');
+  const dz = $('dropzone');
+  if (dz) setTimeout(() => dz.focus({ preventScroll: true }), motionOff() ? 0 : 380);
+}
+
 /* ---------------- init scanner ---------------- */
 
 scannerHandle = initScanner({
@@ -192,8 +295,16 @@ $('cropSelect').addEventListener('change', syncChips);
 loadSession().then(applyLang);
 applyLang();
 renderCropChips();
+renderRibbon();
+renderDemoText();
 initStepper();
 watchLoading();
+
+// the demo only exists on the homepage; guard so an older cached page cannot break the script
+[['demoBtn', runDemo], ['demoAgain', runDemo], ['demoScanMine', scanMine]].forEach(([id, fn]) => {
+  const el = $(id);
+  if (el) el.addEventListener('click', fn);
+});
 
 /* ---------------- live field conditions (NASA POWER, public endpoint) ---------------- */
 

@@ -43,8 +43,8 @@
       <h1 data-i18n="h1">Photograph a leaf. Know the risk in seconds.</h1>
       <p class="lede" data-i18n="pub_lede">Take or upload a photo of a leaf. Pick your crop, and Umurima checks it for the pests and diseases that matter on that crop, then warns you about the weather that makes them worse. Free, and no account is needed.</p>
       <div class="cta-row">
-        <button class="btn-lg" type="button" id="heroScan" data-i18n="ctaScan">Scan a leaf now</button>
-        <a class="btn secondary btn-lg" href="#how" data-i18n="ctaHow">See how it works</a>
+        <button class="btn-lg" type="button" id="heroScan" data-i18n="ctaScan" data-magnetic>Scan a leaf now</button>
+        <a class="btn secondary btn-lg" href="#how" data-i18n="ctaHow" data-magnetic>See how it works</a>
       </div>
       <div class="trust">
         <span><span class="tick">✓</span> <span data-i18n="trust1">13 crops</span></span>
@@ -53,9 +53,9 @@
       </div>
     </div>
 
-    <div class="hero-art" data-reveal aria-hidden="true">
-      <div class="plate"></div>
-      <svg class="leaf-art" viewBox="0 0 320 300" role="presentation">
+    <div class="hero-art" data-reveal data-lean data-drift>
+      <div class="plate" aria-hidden="true"></div>
+      <svg class="leaf-art" viewBox="0 0 320 300" aria-hidden="true" role="presentation">
         <defs>
           <linearGradient id="leafGrad" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#9BBE72"></stop>
@@ -82,11 +82,47 @@
           <animateMotion dur="7s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" path="M118 236 C 150 196, 196 178, 226 140" begin="0.18s"/>
         </circle>
       </svg>
-      <span class="chip-float a"><span class="swatch"></span> <span data-i18n="heroChip1">fall armyworm damage</span></span>
-      <span class="chip-float b"><span class="swatch" style="background:var(--sun)"></span> <span data-i18n="heroChip2">rain vs 5-year normal</span></span>
-      <span class="chip-float c"><span class="swatch" style="background:var(--sky,#8FB8E8)"></span> <span data-i18n="heroChip3">root-zone soil moisture</span></span>
+      <span class="scan-laser" aria-hidden="true"></span>
+      <span class="chip-float a" aria-hidden="true"><span class="swatch"></span> <span data-i18n="heroChip1">fall armyworm damage</span></span>
+      <span class="chip-float b" aria-hidden="true"><span class="swatch" style="background:var(--sun)"></span> <span data-i18n="heroChip2">rain vs 5-year normal</span></span>
+      <span class="chip-float c" aria-hidden="true"><span class="swatch" style="background:var(--sky,#8FB8E8)"></span> <span data-i18n="heroChip3">root-zone soil moisture</span></span>
+
+      <!-- one tap runs a sample scan right here: the laser, three status lines, then the verdict -->
+      <button class="demo-btn" id="demoBtn" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" stroke-linecap="round"/>
+        </svg>
+        <span data-i18n="demoStart">Try a demo scan</span>
+      </button>
+      <span class="demo-status"><span class="spark-dot" aria-hidden="true"></span><span id="demoStatusText" data-i18n="demoStep1" aria-live="polite">Reading the leaf…</span></span>
+
+      <div class="demo-result" id="demoResult" role="status" aria-live="polite" hidden>
+        <div class="demo-top">
+          <div>
+            <span class="demo-tag">DEMO</span>
+            <p class="demo-pest" data-i18n="demoPest">Fall armyworm</p>
+          </div>
+          <div class="demo-ring" id="demoRing" aria-hidden="true"></div>
+        </div>
+        <p class="demo-line"><span data-i18n="demoStage">moderate damage</span> · <span id="demoConf"></span></p>
+        <p class="demo-line" data-i18n="demoRec">Hand-pick the larvae in the whorl and tell your advisor. Spray only if the damage keeps growing.</p>
+        <div class="demo-actions">
+          <button class="btn small" id="demoScanMine" type="button" data-i18n="demoScanMine">Scan my leaf</button>
+          <button class="btn small secondary" id="demoAgain" type="button" data-i18n="demoAgain">Run the demo again</button>
+        </div>
+        <p class="demo-line" style="opacity:.72" data-i18n="demoNote">A sample leaf, scanned on your device — nothing is uploaded. Your own leaf is one tap away.</p>
+      </div>
     </div>
   </section>
+
+  <!-- ============ crops, at a glance and one tap away ============ -->
+  <div class="ribbon-wrap" data-reveal>
+    <div class="ribbon-label">
+      <span data-i18n="ribbonTitle">Crops we check</span>
+      <span data-i18n="ribbonHint">tap a crop to start a scan</span>
+    </div>
+    <div class="ribbon" id="cropRibbon"></div>
+  </div>
 
   <!-- ============ live numbers ============ -->
   <div class="stat-strip" data-reveal>
@@ -261,5 +297,6 @@
 <script defer src="js/result.js"></script>
 <script defer src="js/home.js"></script>
 <script defer src="js/assistant.js"></script>
+<script defer src="js/command.js"></script>
 </body>
 </html>
