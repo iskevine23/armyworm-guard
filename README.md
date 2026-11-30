@@ -225,6 +225,33 @@ To open the assistant to visitors without an account, the change is in `api/chat
 `auth: "any"` and add an IP rate limit like `api/scans.js` does) — the widget then hides the locked
 state by itself, because it only asks whether the session exists.
 
+## A page that answers back (`js/motion.js`, `js/command.js`, `css/style.css`)
+
+The visual layer is deliberately boring to maintain: **no build step, no framework, no new
+dependency**. One stylesheet and two small scripts carry it, and everything they add is optional —
+with JavaScript off the pages still read, scroll and scan exactly as before.
+
+What a visitor gets:
+
+- **a leaf you can scan on the spot.** The demo button in the hero runs the real sequence — laser
+  sweep, three status lines, confidence ring, verdict and the next step — against a sample leaf,
+  entirely on the device. No photo is uploaded and `/api/chat` is not called. It exists so the
+  first ten seconds on the page are the product, not a description of it.
+- **a crop ribbon** under the hero: all 13 crops, in both languages, looping slowly and pausing on
+  hover. Tapping one selects that crop and jumps to the scanner — the same selection as the chips,
+  so there is one source of truth.
+- **a command palette** (`Ctrl/⌘ K`, or the search chip in the header): every page and action in
+  one filterable list. It is a dialog with a real focus trap, arrow-key navigation and Escape to
+  close, and it only ever links to a page a person could reach by hand. It calls no API.
+- **light that follows the pointer** — a soft lamp behind the page, glass cards with depth, buttons
+  that lean towards the cursor, the hero leaning in 3D, and a nav underline that tracks the section
+  you are reading.
+
+Ground rules it keeps: every animation is off under `prefers-reduced-motion`, nothing animates
+forever in a way that costs battery on a phone (the aurora and ribbon stop under reduced motion),
+the palette and the demo are keyboard-reachable, and no new text ships in one language only —
+`js/i18n.js` holds both English and Kinyarwanda for every new label.
+
 ## Demo deployment (no login, separate database)
 
 For a review, a hackathon submission or a public demo you can run a **second** Vercel project that
@@ -274,6 +301,8 @@ js/ui.js              API calls, session, modals, toasts, tabs
 js/scanner.js, js/result.js, js/home.js   photo handling and result display
 js/threads.js, js/staff.js                help-request conversation, outbreaks, scan reports
 js/assistant.js       floating assistant button, shared by every app page
+js/command.js         command palette (Ctrl/⌘ K) on every page that has the header
+js/motion.js          reveal, counters, ripple, pointer light, tilt, nav tracking
 js/i18n.js, js/store.js, js/nearby.js     unchanged in spirit: languages, location, nearby directory
 api/auth.js           register, login, logout, me, forgot, reset, change-password
 api/scans.js          scan (public basic / full), claim, list, get, delete, export
@@ -292,7 +321,7 @@ lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route polic
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin
-tests/e2e.mjs         56 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         65 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).

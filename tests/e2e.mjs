@@ -631,6 +631,38 @@ try {
     assert.match(css, /max-width: 719px[\s\S]{0,400}100dvh/, "phones use the whole viewport height");
   });
 
+  console.log("A homepage that reacts");
+  await step("the demo scan and the command palette are wired up and translated", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    const home = await read("index.html");
+    for (const id of ["demoBtn", "demoResult", "demoRing", "demoScanMine", "cropRibbon"]) {
+      assert.match(home, new RegExp('id="' + id + '"'), "the homepage has #" + id);
+    }
+    // the demo never calls the API: it is a sample leaf, scanned on the device
+    const page = await read("js/home.js");
+    assert.match(page, /function runDemo\(/, "the demo has its own controller");
+    assert.match(page, /is-scanning/, "the leaf shows a scanning state");
+    assert.match(page, /renderRibbon/, "the crop ribbon is filled from the crop list");
+    for (const f of ["index.html", "farmer.html", "advisor.html", "admin.html", "login.html"]) {
+      assert.match(await read(f), /js\/command\.js/, f + " loads the palette");
+    }
+    assert.match(await read("sw.js"), /js\/command\.js/, "the offline shell caches the palette");
+    const palette = await read("js/command.js");
+    assert.equal((palette.match(/\/api\/\w+/g) || []).length, 0, "the palette never calls the API");
+    assert.match(palette, /aria-modal="true"/, "the palette is a dialog");
+    assert.match(palette, /Control\+K Meta\+K/, "it advertises its shortcut");
+    const i18n = await read("js/i18n.js");
+    for (const key of ["demoStart", "demoNote", "demoRec", "ribbonTitle", "cmdTrigger", "cmdPlaceholder", "cmdEmpty"]) {
+      const hits = (i18n.match(new RegExp('"' + key + '"', "g")) || []).length;
+      assert.equal(hits, 2, key + " exists in both languages");
+    }
+    const css = await read("css/style.css");
+    for (const rule of [/\.hero-art\.is-scanning/, /\.ribbon-track/, /\.cmdk-item/, /\.cursor-lamp/, /@keyframes auroraMove/, /prefers-reduced-motion[\s\S]{0,140}body::before/]) {
+      assert.match(css, rule, "the stylesheet has " + rule);
+    }
+  });
+
   console.log("Demo deployment (no login, separate from production)");
   const demo = new Client("demo", DEMO_BASE);
   await step("a visitor is signed in as the demo farmer without any password", async () => {
