@@ -103,9 +103,11 @@ function renderRibbon() {
   clear(host).append(make(false), make(true));
 }
 
-// scanner.js calls this once the crop list arrives from the server
+// scanner.js calls this once the crop list arrives from the server, so the chips and the
+// ribbon have to be rebuilt here too (otherwise they keep the single offline crop)
 function onCropChoicesLoaded() {
   renderCropChips();
+  renderRibbon();
   syncChips();
 }
 
