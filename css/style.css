@@ -689,3 +689,81 @@ button:hover::after, a.btn:hover::after{ opacity:1; animation:sheen .8s var(--ea
   font-size: .92rem;
   line-height: 1.45;
 }
+
+/* ---------------- floating assistant (every page) ----------------
+   One tap to the assistant: a round button bottom-right, and a small panel on pages that do not
+   already carry the chat (the farmer dashboard jumps to its Assistant tab instead). */
+.assist-fab{
+  position:fixed; right:20px; bottom:20px; z-index:1500;
+  display:inline-flex; align-items:center; gap:9px;
+  height:56px; padding:0 16px; min-width:56px; justify-content:center;
+  border:1px solid rgba(243,238,225,.18); border-radius:999px;
+  background:linear-gradient(135deg, var(--field-light), var(--field));
+  color:var(--husk); cursor:pointer;
+  box-shadow:0 10px 30px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.2);
+  font:inherit; font-size:.86rem; letter-spacing:.01em;
+  bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+  transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.assist-fab:hover{ transform:translateY(-2px); box-shadow:0 16px 36px rgba(0,0,0,.5); }
+.assist-fab:focus-visible{ outline:2px solid var(--leaf); outline-offset:3px; }
+.assist-fab svg{ width:24px; height:24px; flex:none; color:var(--leaf); }
+.assist-fab-label{ display:none; white-space:nowrap; }
+.assist-fab.is-open svg{ color:var(--amber); }
+.assist-fab::after{ /* a small pulse so the eye finds it once, then settles */
+  content:''; position:absolute; inset:-3px; border-radius:999px;
+  border:1px solid rgba(127,166,91,.5); opacity:0; animation:assistPing 3.6s ease-out 2;
+  pointer-events:none;
+}
+@keyframes assistPing{ 0%{ opacity:.9; transform:scale(.92);} 70%{ opacity:0; transform:scale(1.18);} 100%{ opacity:0;} }
+
+/* the label only when there is room for it */
+@media (min-width: 720px){
+  .assist-fab-label{ display:inline; }
+  .assist-fab{ padding:0 20px 0 16px; }
+}
+
+.assist-panel{
+  position:fixed; right:20px; z-index:1500;
+  bottom:calc(88px + env(safe-area-inset-bottom, 0px));
+  width:min(380px, calc(100vw - 32px));
+  max-height:min(70vh, 560px);
+  display:flex; flex-direction:column;
+  background:rgba(24,34,21,.97); border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 24px 60px rgba(0,0,0,.55); backdrop-filter:blur(10px);
+  overflow:hidden;
+}
+.assist-panel[hidden]{ display:none; }
+.assist-head{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:12px 14px; border-bottom:1px solid var(--line); background:rgba(243,238,225,.04); }
+.assist-head strong{ font-family:"Fraunces", serif; font-weight:600; font-size:1rem; }
+.assist-close{ background:transparent; border:0; color:var(--husk-dim); font-size:1.5rem; line-height:1;
+  padding:2px 6px; cursor:pointer; border-radius:6px; }
+.assist-close:hover{ color:var(--husk); background:rgba(243,238,225,.08); }
+.assist-intro{ margin:0; padding:10px 14px 0; font-size:.8rem; color:var(--husk-dim); }
+.assist-log{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:12px 14px; min-height:120px; }
+.assist-chips{ display:flex; gap:8px; flex-wrap:wrap; padding:0 14px 10px; }
+.assist-chips[hidden]{ display:none; }
+.assist-chips .chip{ background:transparent; color:var(--husk-dim); border:1px solid var(--line);
+  font-weight:400; font-size:.76rem; padding:6px 10px; border-radius:999px; cursor:pointer; font-family:inherit; }
+.assist-chips .chip:hover{ color:var(--husk); border-color:rgba(127,166,91,.6); }
+.assist-row{ display:flex; gap:8px; padding:0 14px 10px; }
+.assist-row[hidden]{ display:none; }
+.assist-row input{ flex:1; min-width:0; background:rgba(243,238,225,.06); border:1px solid var(--line);
+  border-radius:8px; color:var(--husk); padding:10px 12px; font:inherit; font-size:.9rem; }
+.assist-row input:focus{ outline:2px solid rgba(127,166,91,.6); outline-offset:1px; }
+.assist-row button{ border-radius:8px; padding:0 16px; }
+.assist-locked{ padding:0 14px 12px; }
+.assist-locked[hidden]{ display:none; }
+.assist-locked p{ font-size:.86rem; color:var(--husk-dim); margin:6px 0 10px; }
+.assist-locked .actions{ display:flex; gap:8px; flex-wrap:wrap; }
+.assist-note{ padding:0 14px 12px; margin:0; font-size:.72rem; }
+
+/* phones: the panel is a sheet, and the label drops away so the icon never covers a control */
+@media (max-width: 719px){
+  .assist-panel{ left:12px; right:12px; width:auto; max-height:75vh; bottom:calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce){
+  .assist-fab, .assist-fab:hover{ transition:none; transform:none; }
+  .assist-fab::after{ display:none; }
+}
