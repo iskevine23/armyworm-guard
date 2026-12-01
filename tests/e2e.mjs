@@ -652,6 +652,24 @@ try {
     assert.equal(a.reply, b.reply);
     assert.match(a.reply, /label/i);
   });
+  await step("it talks like a person: contractions, a human opener, no assistant-speak", async () => {
+    const ask = (text, lang = "en") => f1.post("/api/chat", {
+      messages: [{ role: "user", text }], crop: "beans", lang,
+      context: { stage: "moderate", pest: "bean rust" },
+    });
+    const scout = expect(await ask("How do I scout my beans?"), 200).reply;
+    const scan = expect(await ask("Explain my last scan"), 200).reply;
+    const thanks = expect(await ask("murakoze", "rw"), 200).reply;
+    for (const r of [scout, scan, thanks]) {
+      assert.doesNotMatch(r, /\bas an ai\b|\bi am unable\b|\bplease note\b|\bfurthermore\b/i, "no assistant-speak");
+      assert.doesNotMatch(r, /^[A-Z][a-z]+ (is|are) the (process|practice|act) of/, "no textbook openings");
+      assert.ok(r.length < 1200, "short enough for a phone");
+    }
+    assert.match(scout, /^(Honestly|Look|Scout)\b/, "it opens like a person: " + scout.slice(0, 40));
+    assert.match(scout, /'|’/, "it uses contractions");
+    assert.match(scan, /^(Right|Okay|Good news)/, "it reacts to the scan first: " + scan.slice(0, 40));
+    assert.match(thanks, /Nta kibazo/, "a thank-you gets an answer, not a topic change");
+  });
   await step("Kinyarwanda in, Kinyarwanda out, even when the page is in English", async () => {
     const d = expect(await f1.post("/api/chat", {
       messages: [{ role: "user", text: "Nsuzuma nte ibigori byanjye?" }], crop: "maize", lang: "en",

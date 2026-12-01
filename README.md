@@ -249,6 +249,12 @@ nutrient notes (`lib/nutrients.js`) and the agronomy rules the rest of the app a
 page is showing is passed in as context, so "explain this" works right after a photo. The same
 question always gets the same answer.
 
+It talks like a neighbour, not a manual: short sentences, contractions, first person, no headings or
+"as an AI" filler. It says hello and thanks, opens a scan with "good news" or "this one isn't great"
+depending on the stage, and answers in the casual register in Kinyarwanda too. Being friendly never
+softens a safety answer — the dose refusal and the "check before you pull the plants" lines are
+still blunt.
+
 It is deliberately small and honest:
 
 - outside crop protection (prices, markets, loans) it says so, and offers what it can do instead
@@ -373,7 +379,7 @@ lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route polic
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin
-tests/e2e.mjs         75 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         76 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
