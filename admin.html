@@ -19,10 +19,16 @@
 <div class="wrap wide">
   <header class="site-header">
     <a class="wordmark" href="index.html"><svg class="wm-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C4 11 11 4 20 4c0 9-7 16-16 16Z"/><path d="M4 20C8 16 12 12 17 8" fill="none"/></svg>Umurima <small class="tag-role">Admin</small></a>
-    <div class="header-right"><div id="accountBar" class="account-bar"></div></div>
+    <div class="header-right">
+      <div id="accountBar" class="account-bar"></div>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteMenu">
+        <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="nav-toggle-text" data-i18n="menuLabel">Menu</span>
+      </button>
+    </div>
   </header>
 
-  <nav class="tabs" aria-label="Administration">
+  <nav class="tabs" id="siteMenu" aria-label="Administration">
     <button type="button" data-view="overview">Overview</button>
     <button type="button" data-view="users">Users</button>
     <button type="button" data-view="scans">Scans</button>

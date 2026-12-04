@@ -786,6 +786,37 @@ try {
     assert.match(css, /max-width: 719px[\s\S]{0,400}100dvh/, "phones use the whole viewport height");
   });
 
+  console.log("The menu fits in a phone");
+  await step("six tabs become a drawer behind one clearly visible button", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    for (const page of ["index.html", "farmer.html", "advisor.html", "admin.html"]) {
+      const html = await read(page);
+      assert.match(html, /id="siteMenu"/, page + " marks the nav the drawer moves");
+      assert.match(html, /class="nav-toggle"[^>]*aria-controls="siteMenu"/, page + " has the button that opens it");
+      assert.match(html, /aria-expanded="false"/, page + " starts with the drawer announced as closed");
+    }
+    const i18n = await read("js/i18n.js");
+    for (const key of ["menuLabel", "menuClose"]) {
+      const hits = (i18n.match(new RegExp('"' + key + '"', "g")) || []).length;
+      assert.equal(hits, 2, key + " exists in both languages");
+    }
+    const css = await read("css/style.css");
+    assert.match(css, /\.nav-toggle\{ display:none; \}/, "wide screens show no button");
+    assert.match(css, /@media \(max-width: 860px\)[\s\S]{0,4000}#siteMenu\{[^}]*position:fixed/, "the nav is parked off-canvas on a phone");
+    assert.match(css, /body\.nav-open #siteMenu\{ transform:none/, "one class opens it");
+    assert.match(css, /body\.nav-open\{ overflow:hidden; \}/, "the page behind stops scrolling");
+    assert.match(css, /#siteMenu > button, #siteMenu > a\{[^}]*min-height:48px/, "every row is a real tap target");
+    assert.match(css, /\.nav-toggle-text\{[^}]*clip:rect/, "the label stays for screen readers on tiny screens");
+    const ui = await read("js/ui.js");
+    assert.match(ui, /function setupNavDrawer\(/, "the drawer has one owner");
+    assert.match(ui, /aria-expanded', 'true'/, "the button reports the state");
+    assert.match(ui, /e\.key === 'Escape'/, "Escape closes it");
+    assert.match(ui, /setAttribute\('inert'/, "a closed drawer cannot be tabbed into");
+    assert.match(ui, /addEventListener\('hashchange'[\s\S]{0,60}closeDrawer/, "picking an item closes it");
+    assert.match(ui, /querySelector\('\.nav-toggle'\)/, "it wires the button that is in the pages");
+  });
+
   console.log("A homepage that reacts");
   await step("the demo scan and the command palette are wired up and translated", async () => {
     const fs = await import("node:fs/promises");

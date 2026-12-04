@@ -26,10 +26,14 @@
         <option value="rw">Kinyarwanda</option>
       </select>
       <div id="accountBar" class="account-bar"></div>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteMenu">
+        <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="nav-toggle-text" data-i18n="menuLabel">Menu</span>
+      </button>
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Farmer dashboard">
+  <nav class="tabs" id="siteMenu" aria-label="Farmer dashboard">
     <button type="button" data-view="overview" data-i18n="nav_overview">Overview</button>
     <button type="button" data-view="scan" data-i18n="nav_scan">Scan</button>
     <button type="button" data-view="history" data-i18n="nav_history">History</button>
