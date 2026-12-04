@@ -315,3 +315,98 @@ function askNote(title, { required = false, placeholder = '', okLabel = 'Save' }
     obs.observe(document.body, { childList: true });
   });
 }
+
+/* ---------------- the menu that steps aside on a phone ----------------
+   Under 861px css/style.css turns the dashboard tabs (and the home-page
+   section links) into a drawer parked off the left edge. This is the one
+   button that opens it: it keeps the state on <body>, mirrors it in
+   aria-expanded, and closes on Escape, on the dimmed background, on picking
+   an item, on a hash change and when the screen grows back to desktop.
+   The nav element itself is never rebuilt, so the click handlers and the
+   aria-current wiring from setupTabs() keep working exactly as before. */
+
+function setupNavDrawer() {
+  const nav = document.getElementById('siteMenu');
+  const toggle = document.querySelector('.nav-toggle');
+  if (!nav || !toggle || nav.dataset.drawer === 'on') return;
+  nav.dataset.drawer = 'on';
+
+  // the staff dashboards are English-only and never run applyLang, so translate
+  // the drawer only where the nav itself is translated
+  const navTranslated = !!nav.querySelector('[data-i18n]');
+  const label = (key, fallback) => (navTranslated && typeof t === 'function' ? t(key) : fallback);
+
+  // the drawer carries its own title and close button, so you never have to
+  // aim back at the header to get out
+  const title = h('span.nav-drawer-title', { 'data-i18n': 'menuLabel' }, label('menuLabel', 'Menu'));
+  const closeLabel = h('span.sr-only', { 'data-i18n': 'menuClose' }, label('menuClose', 'Close menu'));
+  const closeBtn = h('button.nav-drawer-close', { type: 'button' },
+    h('span', { 'aria-hidden': 'true' }, '×'), closeLabel);
+  const head = h('div.nav-drawer-head', title, closeBtn);
+  nav.insertBefore(head, nav.firstChild);
+
+  const scrim = h('div.nav-scrim');
+  document.body.appendChild(scrim);
+
+  const mq = window.matchMedia ? window.matchMedia('(max-width: 860px)') : { matches: false, addEventListener() {} };
+  const isPhone = () => !!mq.matches;
+  const rows = () => [...nav.querySelectorAll('button, a[href]')].filter((el) => !el.disabled);
+
+  let open = false;
+  let restoreTo = null;
+
+  function syncInert() {
+    // off-canvas rows should not take keyboard or screen-reader focus
+    if (!isPhone() || open) nav.removeAttribute('inert');
+    else nav.setAttribute('inert', '');
+  }
+
+  function openDrawer() {
+    if (!isPhone()) return;
+    open = true;
+    restoreTo = document.activeElement;
+    document.body.classList.add('nav-open');
+    toggle.setAttribute('aria-expanded', 'true');
+    nav.removeAttribute('inert');
+    // land on the first destination, not on the close button above it
+    const first = [...nav.children].find((el) => el.matches('button, a[href]')) || rows()[0];
+    if (first && first.focus) first.focus({ preventScroll: true });
+  }
+
+  function closeDrawer(restore) {
+    if (!open) return;
+    open = false;
+    document.body.classList.remove('nav-open');
+    toggle.setAttribute('aria-expanded', 'false');
+    syncInert();
+    if (restore !== false && restoreTo && restoreTo.focus) restoreTo.focus({ preventScroll: true });
+    restoreTo = null;
+  }
+
+  toggle.addEventListener('click', () => (open ? closeDrawer() : openDrawer()));
+  closeBtn.addEventListener('click', () => closeDrawer());
+  scrim.addEventListener('click', () => closeDrawer());
+  // choosing a destination: the tab handler sets location.hash and the view swaps
+  nav.addEventListener('click', (e) => { if (e.target.closest('button, a')) closeDrawer(false); });
+  window.addEventListener('hashchange', () => closeDrawer(false));
+  mq.addEventListener('change', () => { closeDrawer(false); syncInert(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (!open) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); return; }
+    if (e.key !== 'Tab') return;
+    const items = rows();                                  // keep Tab inside the drawer
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  syncInert();
+  // a rotation or a resize past the breakpoint must never leave the page locked
+  window.addEventListener('resize', () => { if (!isPhone()) { closeDrawer(false); syncInert(); } });
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupNavDrawer);
+else setupNavDrawer();

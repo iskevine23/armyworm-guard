@@ -308,6 +308,30 @@ forever in a way that costs battery on a phone (the aurora and ribbon stop under
 the palette and the demo are keyboard-reachable, and no new text ships in one language only —
 `js/i18n.js` holds both English and Kinyarwanda for every new label.
 
+### The menu steps aside on a phone (`css/style.css`, `js/ui.js`)
+
+Six dashboard tabs — nine in admin — in one row are not a menu on a phone: half the labels sit
+off-screen behind a horizontal scroll, and the strip eats height from whatever you are reading.
+Under **861 px** the same `<nav>` becomes a **drawer** that slides in from the left behind one
+clearly visible **Menu** button in the header:
+
+- every destination is a full-width row, 48 px tall, with the label wrapping instead of clipping,
+  and the page you are on marked with a lime bar down its left edge
+- the drawer has its own title and **×** close button, so you never have to aim back at the header
+- it closes on the dimmed background, on Escape, on picking an item, on a hash change and when the
+  screen grows back to desktop; Tab stays inside it while it is open, and the page behind it stops
+  scrolling
+- it is the **same element** as the desktop strip — no duplicated links, no second source of truth,
+  so the tab handlers, `aria-current` and the translations keep working untouched
+- off-canvas rows carry `inert`, so a closed drawer cannot be tabbed into
+- on the homepage the same button reveals the four section links, which used to disappear entirely
+  below 860 px
+
+All of it is inherited by `index.html`, `farmer.html`, `advisor.html` and `admin.html` from
+`css/style.css` + `js/ui.js`; the only per-page markup is one button. Two new strings —
+`menuLabel` ("Menu" / "Menyu") and `menuClose` ("Close menu" / "Funga menyu") — ship in both
+languages.
+
 ## Demo deployment (no login, separate database)
 
 For a review, a hackathon submission or a public demo you can run a **second** Vercel project that
@@ -379,7 +403,7 @@ lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route polic
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin
-tests/e2e.mjs         76 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         77 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
