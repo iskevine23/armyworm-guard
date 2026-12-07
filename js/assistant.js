@@ -379,6 +379,20 @@
     return div;
   }
 
+  /* The same answers, with no network: js/brain-offline.js is our own knowledge engine,
+     generated from lib/brain.js by scripts/build-brain.mjs, so the wording is identical to
+     what the server would have said. Loaded lazily — it costs nothing until a send fails. */
+  async function answerOnDevice(payload) {
+    try {
+      if (!window.UmurimaBrain) {
+        const mod = await import(new URL('js/brain-offline.js?v=18', document.baseURI).href);
+        window.UmurimaBrain = mod;
+      }
+      const out = await window.UmurimaBrain.chatReply(payload);   // lib/brain.js answers with the text itself
+      return typeof out === 'string' && out ? out : null;
+    } catch { return null; }
+  }
+
   async function send2(text) {
     text = String(text || '').trim();
     if (!text || busy) return;
@@ -396,8 +410,20 @@
         crop: cropFor(),
         lang: typeof lang === 'string' ? lang : 'en',
       };
-      const d = await API.post('/api/chat', payload);
+      let d;
+      try {
+        d = await API.post('/api/chat', payload);
+      } catch (err) {
+        if (err && err.status) throw err;              // the server answered (401, 429…): keep its answer
+        const onDevice = await answerOnDevice(payload); // nothing left the phone: run our own brain here
+        if (!onDevice) throw err;
+        d = { reply: onDevice, offline: true };
+      }
       pending.textContent = d.reply;
+      if (d.offline) {
+        const tag = el('span', 'chat-offline-tag', ' · ' + t2('chatOffline'));
+        pending.appendChild(tag);
+      }
       history.push({ role: 'model', text: d.reply });
     } catch (err) {
       history.pop();

@@ -1,11 +1,11 @@
 // Network-first service worker: always tries the network so new deployments show up at once,
 // and falls back to the last cached copy when the phone is offline (shell + advisor directory).
 // API calls (and therefore every logged-in data request) are never cached.
-const CACHE = 'umurima-v17';
+const CACHE = 'umurima-v18';
 const SHELL = [
-  './', 'index.html', 'login.html', 'farmer.html', 'css/style.css?v=17',
-  'js/i18n.js?v=17', 'js/ui.js?v=17', 'js/motion.js?v=17', 'js/store.js?v=17', 'js/scanner.js?v=17', 'js/result.js?v=17', 'js/home.js?v=17',
-  'js/districts.js?v=17', 'js/nearby.js?v=17', 'js/threads.js?v=17', 'js/farmer.js?v=17', 'js/assistant.js?v=17', 'js/command.js?v=17',
+  './', 'index.html', 'login.html', 'farmer.html', 'css/style.css?v=18',
+  'js/i18n.js?v=18', 'js/offline.js?v=18', 'js/brain-offline.js?v=18', 'js/ui.js?v=18', 'js/motion.js?v=18', 'js/store.js?v=18', 'js/scanner.js?v=18', 'js/result.js?v=18', 'js/home.js?v=18',
+  'js/districts.js?v=18', 'js/nearby.js?v=18', 'js/threads.js?v=18', 'js/farmer.js?v=18', 'js/assistant.js?v=18', 'js/command.js?v=18',
   'data/directory.json', 'manifest.webmanifest', 'icons/icon-192.png'
 ];
 
@@ -27,8 +27,32 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+  // Web fonts are the one thing we take from another origin. Cache them the first time
+  // they arrive so the type does not vanish the moment the signal does — and never let a
+  // font request delay or break a page.
+  if (url.origin !== self.location.origin) {
+    if (!/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return;
+    event.respondWith((async () => {
+      const hit = await caches.match(req);
+      if (hit) return hit;
+      try {
+        const res = await fetch(req);
+        if (res && (res.ok || res.type === 'opaque')) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      } catch {
+        return new Response('', { status: 504 });
+      }
+    })());
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/')) return;   // live data is never served from a cache here; js/offline.js handles that, openly
 
   event.respondWith(
     fetch(req)

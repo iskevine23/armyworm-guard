@@ -10,9 +10,18 @@ async function apiCall(method, url, body) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
+  const canRecall = method === 'GET' && typeof Offline !== 'undefined';
   let res;
   try { res = await fetch(url, opts); }
-  catch { throw new Error('No connection. Check your internet and try again.'); }
+  catch {
+    // the request never left the phone: answer from the last good copy, or say so plainly
+    const saved = canRecall ? Offline.recall(url) : null;
+    if (saved) return saved.data;
+    const tail = typeof Offline !== 'undefined'
+      ? Offline.say('offlineWrite', null, 'No connection. Check your internet and try again.')
+      : 'No connection. Check your internet and try again.';
+    throw new Error(tail);
+  }
   const raw = await res.text();
   let data;
   try { data = raw ? JSON.parse(raw) : {}; }
@@ -20,8 +29,9 @@ async function apiCall(method, url, body) {
   if (!res.ok || data.error) {
     const err = new Error(data.error || ('Request failed (' + res.status + ')'));
     err.status = res.status;
-    throw err;
+    throw err;                                   // the server answered: never paper over it with a saved copy
   }
+  if (method === 'GET' && typeof Offline !== 'undefined') Offline.remember(url, data);
   return data;
 }
 const API = {
@@ -67,7 +77,13 @@ async function requireRole(roles) {
 
 async function logout() {
   try { await API.post('/api/auth?action=logout'); } catch {}
+  if (typeof Offline !== 'undefined') Offline.forget();   // nothing about this farmer stays on the phone
   location.href = 'index.html';
+}
+
+if (typeof Offline !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Offline.watch());
+  else Offline.watch();
 }
 
 /* ---------------- DOM ---------------- */
