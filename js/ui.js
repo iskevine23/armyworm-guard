@@ -345,6 +345,17 @@ function setupNavDrawer() {
   const head = h('div.nav-drawer-head', title, closeBtn);
   nav.insertBefore(head, nav.firstChild);
 
+  // On a wide screen the page-wide search is the chip in the header. On a phone the
+  // header keeps four things, so the same action becomes the first row of the sheet:
+  // it closes the sheet and presses the chip that js/command.js already wired up.
+  const searchRow = h('button.nav-drawer-search', { type: 'button', 'data-i18n': 'cmdTrigger' }, label('cmdTrigger', 'Search the app'));
+  searchRow.addEventListener('click', () => {
+    closeDrawer(false);
+    const chip = document.querySelector('.cmdk-trigger');
+    if (chip) chip.click();
+  });
+  nav.insertBefore(searchRow, head.nextSibling);
+
   const scrim = h('div.nav-scrim');
   document.body.appendChild(scrim);
 
@@ -384,9 +395,10 @@ function setupNavDrawer() {
     document.body.classList.add('nav-open');
     toggle.setAttribute('aria-expanded', 'true');
     nav.removeAttribute('inert');
-    // land on the first destination, not on the close button above it
-    const first = [...nav.children].find((el) => el.matches('button, a[href]')) || rows()[0];
+    // land on the first destination: past the title, the close button and the search row
+    const first = [...nav.children].find((el) => el.matches('button[data-view], a[href]')) || rows()[0];
     if (first && first.focus) first.focus({ preventScroll: true });
+    syncBar();
   }
 
   function closeDrawer(restore) {
@@ -397,7 +409,55 @@ function setupNavDrawer() {
     syncInert();
     if (restore !== false && restoreTo && restoreTo.focus) restoreTo.focus({ preventScroll: true });
     restoreTo = null;
+    syncBar();
   }
+
+  /* ---- the bar at the bottom, where the thumb already is ----
+     Three destinations (four when that is all there is) stay at thumb height
+     the whole time; everything else lives in the sheet, which still lists every
+     tab. Each item is a plain link to the hash the tab itself uses, so the bar
+     adds a way in, not a second router — setupTabs() keeps marking the real
+     tabs and the bar simply mirrors that mark. */
+  const BAR_SLOTS = 3;
+  const barItems = [...nav.children].filter((el) => el.matches('button[data-view], a[href]'));
+  const primary = barItems.length > BAR_SLOTS + 1 ? barItems.slice(0, BAR_SLOTS) : barItems;
+  const bar = h('nav.tabbar', { 'aria-label': 'Sections' });
+  const mirror = primary.map((orig) => {
+    const href = orig.dataset.view ? '#' + orig.dataset.view : (orig.getAttribute('href') || '#');
+    const text = h('span.tabbar-label', orig.textContent.trim());
+    if (orig.dataset.i18n) text.dataset.i18n = orig.dataset.i18n;   // applyLang() keeps it translated
+    const item = h('a.tabbar-item', { href }, text);
+    bar.appendChild(item);
+    return { item, orig };
+  });
+  let moreBtn = null;
+  if (barItems.length > primary.length) {
+    moreBtn = h('button.tabbar-item.tabbar-more', { type: 'button', 'aria-controls': 'siteMenu', 'aria-expanded': 'false' },
+      h('span.tabbar-dots', { 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
+      h('span.tabbar-label', { 'data-i18n': 'menuMore' }, label('menuMore', 'More')));
+    moreBtn.addEventListener('click', () => (open ? closeDrawer() : openDrawer()));
+    bar.appendChild(moreBtn);
+  }
+  document.body.appendChild(bar);
+  document.body.classList.add('has-tabbar');
+
+  // one source of truth for "where am I": whatever the real tab says, the bar says
+  function syncBar() {
+    mirror.forEach(({ item, orig }) => {
+      const current = orig.getAttribute('aria-current');
+      const on = current === 'page' || current === 'true' || orig.classList.contains('active');
+      item.classList.toggle('active', on);
+      if (on) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
+    if (moreBtn) moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  // a pick or a change of language must not need a refresh
+  if (typeof MutationObserver === 'function') {
+    const watch = new MutationObserver(syncBar);
+    primary.forEach((orig) => watch.observe(orig, { attributes: true, attributeFilter: ['class', 'aria-current'] }));
+  }
+  syncBar();
 
   toggle.addEventListener('click', () => (open ? closeDrawer() : openDrawer()));
   closeBtn.addEventListener('click', () => closeDrawer());

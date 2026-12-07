@@ -797,7 +797,7 @@ try {
       assert.match(html, /aria-expanded="false"/, page + " starts with the drawer announced as closed");
     }
     const i18n = await read("js/i18n.js");
-    for (const key of ["menuLabel", "menuClose"]) {
+    for (const key of ["menuLabel", "menuClose", "menuMore"]) {
       const hits = (i18n.match(new RegExp('"' + key + '"', "g")) || []).length;
       assert.equal(hits, 2, key + " exists in both languages");
     }
@@ -806,7 +806,7 @@ try {
     assert.match(css, /@media \(max-width: 860px\)[\s\S]{0,4000}#siteMenu\{[^}]*position:fixed/, "the nav is parked off-canvas on a phone");
     assert.match(css, /body\.nav-open #siteMenu\{ transform:none/, "one class opens it");
     assert.match(css, /body\.nav-open\{ overflow:hidden; \}/, "the page behind stops scrolling");
-    assert.match(css, /#siteMenu > button, #siteMenu > a\{[^}]*min-height:48px/, "every row is a real tap target");
+    assert.match(css, /#siteMenu > button, #siteMenu > a\{[^}]*min-height:54px/, "every row is a real tap target");
     assert.match(css, /\.nav-toggle-text\{[^}]*clip:rect/, "the label stays for screen readers on tiny screens");
     const ui = await read("js/ui.js");
     assert.match(ui, /function setupNavDrawer\(/, "the drawer has one owner");
@@ -818,6 +818,17 @@ try {
     // the page lives in a stacking context: a drawer in there would be painted under its own scrim
     assert.match(ui, /document\.body\.appendChild\(nav\)/, "the drawer is lifted out of .wrap so it can sit above its scrim");
     assert.match(ui, /function parkNav\(/, "and put back for the wide strip");
+    // the thumb bar: three destinations at the bottom, the rest behind its fourth slot
+    assert.match(css, /\.tabbar\{ display:none; \}/, "the bar is a phone thing");
+    assert.match(css, /\.tabbar-item\{[^}]*min-height:52px/, "its slots are thumb-sized");
+    assert.match(css, /body\.has-tabbar \.wrap\{ padding-bottom/, "the page makes room for the bar");
+    assert.match(css, /#siteMenu > button, #siteMenu > a\{[^}]*font-size:1\.06rem/, "sheet labels are bigger and bolder");
+    assert.match(ui, /const BAR_SLOTS = 3/, "the bar keeps three destinations");
+    assert.match(ui, /classList\.add\('has-tabbar'\)/, "the page knows the bar is there");
+    assert.match(ui, /MutationObserver\(syncBar\)/, "the bar follows the real tab, it does not invent its own state");
+    assert.match(ui, /nav-drawer-search/, "the page-wide search moves into the sheet on a phone");
+    assert.match(css, /#siteMenu > button\.nav-drawer-search/, "and is styled as an action, not a destination");
+    assert.match(css, /\.cmdk-trigger\{ display:none !important; \}/, "the header keeps four things, so the chip goes");
     for (const page of ["index.html", "farmer.html", "advisor.html", "admin.html", "login.html"]) {
       const html = await read(page);
       assert.match(html, /css\/style\.css\?v=\d+/, page + " asks for a versioned stylesheet, so a stale one cannot pair with new markup");
