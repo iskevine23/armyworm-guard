@@ -315,8 +315,9 @@ off-screen behind a horizontal scroll, and the strip eats height from whatever y
 Under **861 px** the same `<nav>` becomes a **drawer** that slides in from the left behind one
 clearly visible **Menu** button in the header:
 
-- every destination is a full-width row, 48 px tall, with the label wrapping instead of clipping,
-  and the page you are on marked with a lime bar down its left edge
+- every destination is a full-width row, **54 px** tall and set in bolder type (**1.06 rem**), the
+  label wrapping instead of clipping, and the page you are on marked with a lime bar down its left
+  edge — readable in sunlight, hittable with a thumb
 - the drawer has its own title and **×** close button, so you never have to aim back at the header
 - it closes on the dimmed background, on Escape, on picking an item, on a hash change and when the
   screen grows back to desktop; Tab stays inside it while it is open, and the page behind it stops
@@ -325,12 +326,32 @@ clearly visible **Menu** button in the header:
   so the tab handlers, `aria-current` and the translations keep working untouched
 - off-canvas rows carry `inert`, so a closed drawer cannot be tabbed into
 - on the homepage the same button reveals the four section links, which used to disappear entirely
-  below 860 px
+  below 860 px — the phone header is now only the wordmark, **Menu**, the language selector and the
+  account, on every page. The page-wide search chip moves into the sheet as its first row (the
+  sheet closes and the palette opens on top), so nothing is lost by keeping the header small
+
+### A bar at the bottom, where the thumb already is
+
+Three destinations stay at thumb height the whole time — four on the homepage, which has exactly
+four links and so needs no fourth slot:
+
+- **farmer**: Overview · Scan · History, then **More**
+- **advisor**: Overview · Farmer cases · Outbreak alerts, then **More**
+- **admin**: Overview · Users · Scans, then **More**
+- **home**: Scan · How it works · Conditions · About
+
+The daily moves need no menu at all. **More** is the sheet's door and everything else is still in
+the sheet, which keeps listing every tab, so nothing is hidden behind a guess about what you use
+most. Each bar item is a plain link to the same hash the tab uses, and the bar *mirrors* the tab's
+`aria-current` through a `MutationObserver` rather than keeping its own idea of where you are — so
+a tab click, a browser Back, an email link or a language switch all move the bar with it. With the
+bar in place the page keeps 92 px of bottom padding (plus the safe-area inset) so the last line of
+a card is never underneath it, and the assistant's button lifts clear of it.
 
 All of it is inherited by `index.html`, `farmer.html`, `advisor.html` and `admin.html` from
-`css/style.css` + `js/ui.js`; the only per-page markup is one button. Two new strings —
-`menuLabel` ("Menu" / "Menyu") and `menuClose` ("Close menu" / "Funga menyu") — ship in both
-languages.
+`css/style.css` + `js/ui.js`; the only per-page markup is one button. Three strings —
+`menuLabel` ("Menu" / "Menyu"), `menuClose` ("Close menu" / "Funga menyu") and `menuMore`
+("More" / "Ibindi") — ship in both languages.
 
 Two things make it behave on a real phone rather than only in a DOM test:
 
@@ -339,7 +360,7 @@ Two things make it behave on a real phone rather than only in a DOM test:
   anything the page puts at body level — its own scrim included, which then sits on top of it and
   eats the taps. On a phone `js/ui.js` moves the `<nav>` to `<body>` (and puts it back above
   860 px); moving a node keeps its listeners, id, classes and `aria-current` wiring.
-- **The stylesheet and scripts are requested with a version** (`?v=16`). A phone holding an old
+- **The stylesheet and scripts are requested with a version** (`?v=17`). A phone holding an old
   `ui.js` next to new markup used to get a button that did nothing; the query string makes that
   mismatch impossible, and the service-worker shell stores the versioned URLs it actually sees.
 

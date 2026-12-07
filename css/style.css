@@ -1505,9 +1505,9 @@ body.assist-docked .assist-back{ display:none; }  /* a docked panel never dims t
 
   /* every row: full width, 48px tall, label never clipped */
   #siteMenu > button, #siteMenu > a{
-    display:flex; align-items:center; width:100%; min-height:48px;
-    padding:12px 14px; border:0; border-radius:12px;
-    font-size:.98rem; font-weight:500; line-height:1.25; letter-spacing:0;
+    display:flex; align-items:center; width:100%; min-height:54px;
+    padding:14px 16px; border:0; border-radius:12px;
+    font-size:1.06rem; font-weight:600; line-height:1.25; letter-spacing:0;
     color:var(--husk); text-align:left; text-decoration:none;
     white-space:normal; overflow:visible; background:rgba(247,242,230,.045);
   }
@@ -1538,4 +1538,74 @@ body.assist-docked .assist-back{ display:none; }  /* a docked panel never dims t
 
 @media (prefers-reduced-motion: reduce){
   #siteMenu, .nav-scrim, .nav-toggle-bars span{ transition:none; }
+}
+
+/* =====================================================================
+   The bar at the bottom, where the thumb already is
+   Three destinations (four when that is all the page has) stay at thumb
+   height permanently, so the two things you do all day — look at the field,
+   take a photo — are one tap away without opening anything. Everything else
+   stays in the sheet, which keeps listing every tab; the four-dot button is
+   the sheet's door. Below 861 px only: on a wide screen the strip is back.
+   ===================================================================== */
+
+.tabbar{ display:none; }
+.nav-drawer-search{ display:none; }
+
+@media (max-width: 860px){
+  /* the header keeps four things on a phone, so the search chip moves into the sheet */
+  .cmdk-trigger{ display:none !important; }
+  /* quieter than a destination: it is an action, not a place */
+  #siteMenu > button.nav-drawer-search{
+    display:flex; align-items:center; margin-bottom:6px; min-height:48px;
+    font-weight:500; color:var(--husk-dim);
+    background:rgba(247,242,230,.03);
+    box-shadow:inset 0 0 0 1px rgba(247,242,230,.07);
+  }
+  #siteMenu > button.nav-drawer-search:hover{ color:var(--husk); }
+  .tabbar{
+    position:fixed; left:0; right:0; bottom:0; z-index:900;
+    display:flex; align-items:stretch; gap:2px;
+    padding:5px 5px calc(5px + env(safe-area-inset-bottom, 0px));
+    background:linear-gradient(180deg, rgba(19,29,17,.95), rgba(11,18,9,.99));
+    border:0; border-top:1px solid rgba(247,242,230,.1);
+    box-shadow:0 -20px 40px -34px #000;
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  .tabbar-item{
+    flex:1 1 0; min-width:0; min-height:52px; margin:0; padding:7px 5px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    background:transparent !important; color:var(--husk-dim) !important;
+    border:0; border-radius:12px; box-shadow:none; overflow:visible;
+    font-family:inherit; font-size:.8rem; font-weight:600; line-height:1.15;
+    letter-spacing:0; text-align:center; text-decoration:none; white-space:normal;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .tabbar-item .tabbar-label{ display:block; max-height:2.4em; overflow:hidden; }
+  /* the mark under the label: a quiet lime dash, like the strip's underline */
+  .tabbar-item::after{
+    content:""; width:0; height:2px; border-radius:2px; background:var(--lime);
+    transition:width .2s var(--ease);
+  }
+  .tabbar-item.active{ color:var(--husk) !important; background:rgba(147,196,108,.16) !important; }
+  .tabbar-item.active::after{ width:20px; }
+  .tabbar-item:focus-visible{ outline:2px solid var(--lime); outline-offset:-3px; }
+
+  .tabbar-dots{ display:grid; grid-template-columns:repeat(3, 4px); gap:3px; }
+  .tabbar-dots span{ width:4px; height:4px; border-radius:50%; background:currentColor; }
+  .tabbar-more[aria-expanded="true"]{ color:var(--husk) !important; background:rgba(147,196,108,.16) !important; }
+
+  /* the bar never sits on top of the last line of the page, or of the assistant */
+  body.has-tabbar .wrap{ padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px)); }
+  body.has-tabbar .assist-fab{ bottom:calc(72px + env(safe-area-inset-bottom, 0px)); }
+  body.has-tabbar .toast-stack, body.has-tabbar .toasts{ bottom:calc(78px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* between a phone sheet and a tablet: the assistant still floats in a corner */
+@media (min-width: 720px) and (max-width: 860px){
+  body.has-tabbar .assist-panel{ bottom:calc(140px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .tabbar-item::after{ transition:none; }
 }
