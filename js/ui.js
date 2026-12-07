@@ -352,6 +352,22 @@ function setupNavDrawer() {
   const isPhone = () => !!mq.matches;
   const rows = () => [...nav.querySelectorAll('button, a[href]')].filter((el) => !el.disabled);
 
+  /* The page is wrapped in .wrap, which is a stacking context of its own
+     (position:relative + z-index:1). A drawer painted in there can never rise
+     above anything the page puts at body level — including its own scrim,
+     which would then sit on top of it and swallow every tap. So on a phone the
+     nav is lifted out to <body> (and put back on a wide screen). Moving a node
+     keeps its listeners, its id, its classes and its aria wiring intact. */
+  const home = { parent: nav.parentNode, next: nav.nextSibling };
+  function parkNav() {
+    if (isPhone()) {
+      if (nav.parentNode !== document.body) document.body.appendChild(nav);
+    } else if (nav.parentNode === document.body && home.parent && home.parent.isConnected) {
+      home.parent.insertBefore(nav, home.next && home.next.isConnected ? home.next : null);
+    }
+  }
+  parkNav();
+
   let open = false;
   let restoreTo = null;
 
@@ -389,7 +405,7 @@ function setupNavDrawer() {
   // choosing a destination: the tab handler sets location.hash and the view swaps
   nav.addEventListener('click', (e) => { if (e.target.closest('button, a')) closeDrawer(false); });
   window.addEventListener('hashchange', () => closeDrawer(false));
-  mq.addEventListener('change', () => { closeDrawer(false); syncInert(); });
+  mq.addEventListener('change', () => { closeDrawer(false); parkNav(); syncInert(); });
 
   document.addEventListener('keydown', (e) => {
     if (!open) return;
@@ -405,7 +421,7 @@ function setupNavDrawer() {
 
   syncInert();
   // a rotation or a resize past the breakpoint must never leave the page locked
-  window.addEventListener('resize', () => { if (!isPhone()) { closeDrawer(false); syncInert(); } });
+  window.addEventListener('resize', () => { if (!isPhone()) { closeDrawer(false); parkNav(); syncInert(); } });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupNavDrawer);

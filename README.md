@@ -332,6 +332,17 @@ All of it is inherited by `index.html`, `farmer.html`, `advisor.html` and `admin
 `menuLabel` ("Menu" / "Menyu") and `menuClose` ("Close menu" / "Funga menyu") — ship in both
 languages.
 
+Two things make it behave on a real phone rather than only in a DOM test:
+
+- **The drawer is lifted out of `.wrap`.** Every page sits in a wrapper that is its own stacking
+  context (`position:relative; z-index:1`), so a drawer painted inside it can never rise above
+  anything the page puts at body level — its own scrim included, which then sits on top of it and
+  eats the taps. On a phone `js/ui.js` moves the `<nav>` to `<body>` (and puts it back above
+  860 px); moving a node keeps its listeners, id, classes and `aria-current` wiring.
+- **The stylesheet and scripts are requested with a version** (`?v=16`). A phone holding an old
+  `ui.js` next to new markup used to get a button that did nothing; the query string makes that
+  mismatch impossible, and the service-worker shell stores the versioned URLs it actually sees.
+
 ## Demo deployment (no login, separate database)
 
 For a review, a hackathon submission or a public demo you can run a **second** Vercel project that

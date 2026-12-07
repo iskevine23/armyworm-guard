@@ -815,6 +815,14 @@ try {
     assert.match(ui, /setAttribute\('inert'/, "a closed drawer cannot be tabbed into");
     assert.match(ui, /addEventListener\('hashchange'[\s\S]{0,60}closeDrawer/, "picking an item closes it");
     assert.match(ui, /querySelector\('\.nav-toggle'\)/, "it wires the button that is in the pages");
+    // the page lives in a stacking context: a drawer in there would be painted under its own scrim
+    assert.match(ui, /document\.body\.appendChild\(nav\)/, "the drawer is lifted out of .wrap so it can sit above its scrim");
+    assert.match(ui, /function parkNav\(/, "and put back for the wide strip");
+    for (const page of ["index.html", "farmer.html", "advisor.html", "admin.html", "login.html"]) {
+      const html = await read(page);
+      assert.match(html, /css\/style\.css\?v=\d+/, page + " asks for a versioned stylesheet, so a stale one cannot pair with new markup");
+      assert.match(html, /js\/ui\.js\?v=\d+/, page + " asks for a versioned ui.js");
+    }
   });
 
   console.log("A homepage that reacts");
