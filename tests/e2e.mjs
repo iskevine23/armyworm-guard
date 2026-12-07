@@ -836,6 +836,71 @@ try {
     }
   });
 
+  console.log("A phone that can work without a signal");
+  await step("the last good answer stays on the phone, and the page says when it was saved", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    const offline = await read("js/offline.js");
+    assert.match(offline, /umurima\.snap:/, "saved replies live under their own key prefix");
+    assert.match(offline, /2_400_000/, "the pile is capped, so a phone cannot be filled up");
+    assert.match(offline, /action=me\/\.test\(url\) \? 7 \* DAY/, "the session is the one thing kept for a week");
+    assert.match(offline, /navigator\.storage\?\.persist/, "asks the browser not to throw it away");
+    assert.match(offline, /function forget\(/, "and logout can wipe it");
+    assert.match(offline, /offlineChip/, "the page carries a strip that says so");
+    const ui = await read("js/ui.js");
+    assert.match(ui, /const saved = canRecall \? Offline\.recall\(url\) : null;/, "a GET that cannot leave the phone answers from the saved copy");
+    assert.match(ui, /if \(saved\) return saved\.data;/, "and the page renders exactly as it would have");
+    assert.match(ui, /never paper over it with a saved copy/, "a real server error is never swapped for a stale one");
+    assert.match(ui, /Offline\.remember\(url, data\)/, "every good GET is recorded");
+    assert.match(ui, /Offline\.forget\(\)/, "logout clears it");
+    assert.match(ui, /Offline\.watch\(\)/, "the strip is switched on by the shell every page loads");
+    for (const page of ["index.html", "farmer.html", "advisor.html", "admin.html", "login.html"]) {
+      const html = await read(page);
+      assert.match(html, /<script defer src="js\/offline\.js\?v=\d+"><\/script>/, page + " loads the memory before the app");
+    }
+    const css = await read("css/style.css");
+    assert.match(css, /\.offline-chip\{[^}]*position:fixed/, "the strip floats, it never pushes the page around");
+    assert.match(css, /body\.has-tabbar \.offline-chip\{ bottom:calc\(78px/, "and sits above the thumb bar");
+    const i18n = await read("js/i18n.js");
+    for (const key of ["offlineChip", "offlineNoData", "offlineBack", "offlineStale", "chatOffline"]) {
+      assert.equal((i18n.match(new RegExp('"' + key + '"', "g")) || []).length, 2, key + " exists in both languages");
+    }
+    const sw = await read("sw.js");
+    assert.match(sw, /const CACHE = 'umurima-v\d+';/, "the shell cache is versioned");
+    assert.match(sw, /'js\/offline\.js\?v=\d+'/, "the memory script is part of the shell");
+    assert.ok(sw.includes("(googleapis|gstatic)"), "web fonts are kept too, so the type survives the signal");
+  });
+
+  await step("the assistant answers with no network at all, in the same words the server would use", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const { fileURLToPath } = await import("node:url");
+    const check = execFileSync(process.execPath, [fileURLToPath(new URL("../scripts/build-brain.mjs", import.meta.url)), "--check"], { encoding: "utf8" });
+    assert.match(check, /answers match/, "the shipped copy is in step with lib/brain.js");
+    const fs = await import("node:fs/promises");
+    const file = new URL("../js/brain-offline.js", import.meta.url);
+    const src = await fs.readFile(file, "utf8");
+    assert.ok(!/^\s*import\s/m.test(src), "the browser copy imports nothing");
+    assert.equal((src.match(/^export /gm) || []).length, 1, "it exposes one entry point");
+    assert.ok(src.length < 200_000, "and stays small for a cheap phone (" + Math.round(src.length / 1024) + " kB)");
+    const server = await import("../lib/brain.js");
+    const phone = await import(file.href);
+    const questions = [
+      { messages: [{ role: "user", text: "How do I scout my maize field?" }], crop: "maize", lang: "en" },
+      { messages: [{ role: "user", text: "ni gute nsuzuma umurima w'ibigori?" }], crop: "maize", lang: "rw" },
+      { messages: [{ role: "user", text: "How much should I spray per litre?" }], crop: "maize", lang: "en" },
+      { messages: [{ role: "user", text: "my beans have holes in the leaves" }], crop: "beans", lang: "en" },
+      { messages: [{ role: "user", text: "what is the price of maize in Kigali?" }], crop: "maize", lang: "en" },
+      { messages: [{ role: "user", text: "who made you?" }], lang: "en" },
+    ];
+    for (const q of questions) {
+      assert.equal(await phone.chatReply(q), await server.chatReply(q), "same words on the phone: " + q.messages[0].text);
+    }
+    const assistant = await fs.readFile(new URL("../js/assistant.js", import.meta.url), "utf8");
+    assert.match(assistant, /await import\(new URL\('js\/brain-offline\.js\?v=\d+'/, "the brain is fetched only when a send fails");
+    assert.match(assistant, /if \(err && err\.status\) throw err;/, "a real server answer (401, 429) is never replaced");
+    assert.match(assistant, /d\.offline/, "and an answer computed on the phone is marked as such");
+  });
+
   console.log("A homepage that reacts");
   await step("the demo scan and the command palette are wired up and translated", async () => {
     const fs = await import("node:fs/promises");
