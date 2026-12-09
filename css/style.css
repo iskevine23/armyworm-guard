@@ -1646,3 +1646,53 @@ body.assist-docked .assist-back{ display:none; }  /* a docked panel never dims t
 @media (prefers-reduced-motion: reduce){
   .offline-chip{ animation:none; }
 }
+
+/* =====================================================================
+   The lock screen
+   A four-digit PIN in front of the copy of the farm this phone keeps. It
+   covers everything, including the assistant and the tab bar, and it is
+   only ever built when a PIN has been set — nobody else meets it.
+   ===================================================================== */
+
+.pin-gate{
+  position:fixed; inset:0; z-index:3000;
+  display:flex; align-items:center; justify-content:center;
+  padding:max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px));
+  background:radial-gradient(120% 90% at 50% 0%, rgba(217,164,65,.14), transparent 60%), var(--ink, #14170f);
+  backdrop-filter:blur(6px);
+}
+.pin-card{
+  width:min(100%, 360px); text-align:center;
+  display:flex; flex-direction:column; align-items:center; gap:10px;
+}
+.pin-mark{
+  font-family:var(--display, inherit); font-size:.74rem; font-weight:600; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--amber); opacity:.9;
+}
+.pin-card h2{ margin:2px 0 0; font-size:1.32rem; line-height:1.2; color:var(--husk, #f3efdf); }
+.pin-sub{ margin:0; font-size:.86rem; line-height:1.4; color:var(--muted, #b9b7a6); min-height:1.2em; }
+.pin-card input{
+  width:100%; margin-top:8px; padding:14px 10px;
+  font-size:1.7rem; letter-spacing:.62em; text-align:center; text-indent:.62em;
+  color:var(--husk, #f3efdf); background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.16); border-radius:14px;
+}
+.pin-card input:focus{ outline:none; border-color:var(--amber); box-shadow:0 0 0 3px rgba(217,164,65,.2); }
+.pin-go{
+  width:100%; min-height:50px; margin-top:2px;
+  font-size:1rem; font-weight:600; border-radius:14px; cursor:pointer;
+  color:#14170f; background:var(--amber, #d9a441); border:0;
+}
+.pin-go:disabled{ opacity:.6; }
+.pin-msg{ margin:2px 0 0; min-height:1.2em; font-size:.82rem; line-height:1.35; color:var(--amber); }
+.pin-out{
+  margin-top:6px; padding:10px 6px; min-height:44px;
+  background:none; border:0; cursor:pointer;
+  font-size:.84rem; color:var(--muted, #b9b7a6); text-decoration:underline; text-underline-offset:3px;
+}
+.pin-card.is-wrong input{ border-color:#e0705f; box-shadow:0 0 0 3px rgba(224,112,95,.22); animation:pinShake .32s ease both; }
+@keyframes pinShake{
+  0%,100%{ transform:translateX(0); } 25%{ transform:translateX(-7px); }
+  50%{ transform:translateX(6px); } 75%{ transform:translateX(-3px); }
+}
+@media (prefers-reduced-motion: reduce){ .pin-card.is-wrong input{ animation:none; } }
