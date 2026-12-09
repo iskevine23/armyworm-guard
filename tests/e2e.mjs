@@ -19,7 +19,7 @@ import { SMTPServer } from "smtp-server";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DB = process.env.TEST_DATABASE_URL;
 if (!DB) { console.error("Set TEST_DATABASE_URL (a throwaway database; it is wiped)."); process.exit(1); }
-const PORT = 3100, SMTP_PORT = 2526, VISION_PORT = 4012, CLIM_PORT = 4013;
+const PORT = 3100, SMTP_PORT = 2526, VISION_PORT = 4012, CLIM_PORT = 4013, FIRMS_PORT = 4014;
 const BASE = `http://127.0.0.1:${PORT}`;
 
 /* ---------- SMTP sink ---------- */
@@ -126,6 +126,26 @@ const vision = http.createServer((req, res) => {
   });
 });
 
+/* ---------- NASA FIRMS stand-in: two hotspots in the last day, one near Musanze ---------- */
+let firmsHits = 0;
+const firms = http.createServer((req, res) => {
+  const u = new URL(req.url, "http://127.0.0.1");
+  const parts = u.pathname.split("/");          // ['', 'api','area','csv', KEY, SOURCE, BOX, DAYS]
+  if (parts[1] !== "api" || parts[4] !== "test-firms-key") {
+    res.writeHead(400, { "Content-Type": "text/plain" });
+    return res.end("Invalid MAP_KEY");
+  }
+  firmsHits++;
+  const today = new Date().toISOString().slice(0, 10);
+  res.setHeader("Content-Type", "text/csv");
+  res.end([
+    "country_id,latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight",
+    `RWA,-1.5012,29.6301,330.1,0.4,0.4,${today},0812,N,VIIRS,h,2.0NRT,290.2,12.4,D`,
+    `RWA,-2.6034,29.7400,315.7,0.4,0.4,${today},0812,N,VIIRS,l,2.0NRT,292.1,3.1,D`,
+    `RWA,-1.5012,29.6301,330.1,0.4,0.4,${today},0812,N,VIIRS,h,2.0NRT,290.2,12.4,D`,   // the same spot again
+  ].join("\n"));
+});
+
 /* ---------- NASA POWER stand-in: a dry field near Musanze, a soaked field further south ---------- */
 const climate = http.createServer((req, res) => {
   const u = new URL(req.url, "http://127.0.0.1");
@@ -198,12 +218,14 @@ await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
 await new Promise((r) => smtp.listen(SMTP_PORT, "127.0.0.1", r));
 await new Promise((r) => vision.listen(VISION_PORT, "127.0.0.1", r));
 await new Promise((r) => climate.listen(CLIM_PORT, "127.0.0.1", r));
+await new Promise((r) => firms.listen(FIRMS_PORT, "127.0.0.1", r));
 const server = spawn(process.execPath, [path.join(root, "scripts/dev-server.mjs")], {
   cwd: root,
   env: {
     ...process.env, PORT: String(PORT), DATABASE_URL: DB, JWT_SECRET: "test-secret-0123456789-0123456789-abcdef",
     VISION_API_KEY: "test", VISION_BASE_URL: `http://127.0.0.1:${VISION_PORT}`, VISION_MODELS: "vision-test",
     CLIMATE_API_BASE: `http://127.0.0.1:${CLIM_PORT}`,
+    FIRMS_API_BASE: `http://127.0.0.1:${FIRMS_PORT}`, FIRMS_MAP_KEY: "test-firms-key",
     SMTP_HOST: "127.0.0.1", SMTP_PORT: String(SMTP_PORT), SMTP_SECURE: "false", SMTP_IGNORE_TLS: "true", SMTP_USER: "", SMTP_PASS: "",
     EMAIL_FROM: "Umurima <alerts@umurima.test>", APP_URL: BASE, BOOTSTRAP_ADMIN_EMAIL: "boss@test.rw",
     GMAIL_USER: "", GMAIL_APP_PASSWORD: "",
@@ -224,7 +246,7 @@ const demoServer = spawn(process.execPath, [path.join(root, "scripts/dev-server.
     VISION_API_KEY: "test", VISION_BASE_URL: `http://127.0.0.1:${VISION_PORT}`, VISION_MODELS: "vision-test",
     CLIMATE_API_BASE: `http://127.0.0.1:${CLIM_PORT}`,
     EMAIL_FROM: "Umurima <alerts@umurima.test>", APP_URL: DEMO_BASE,
-    GMAIL_USER: "", GMAIL_APP_PASSWORD: "", SMTP_HOST: "", DEMO_MODE: "1",
+    GMAIL_USER: "", GMAIL_APP_PASSWORD: "", SMTP_HOST: "", DEMO_MODE: "1", FIRMS_MAP_KEY: "",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -988,6 +1010,72 @@ try {
     assert.match(await read("db/migrations.js"), /CREATE TABLE IF NOT EXISTS idempotency/, "the server has somewhere to remember keys");
   });
 
+  console.log("Satellites see heat, not caterpillars");
+  await step("NASA hotspots are fetched once, kept, and shown to advisors", async () => {
+    const before = firmsHits;
+    const d = expect(await adv.get("/api/outbreaks?action=hotspots&days=2"), 200);
+    assert.equal(d.configured, true, "the key is in place");
+    assert.equal(firmsHits, before + 1, "NASA was asked exactly once");
+    assert.equal(d.count, 2, "the same spot in two passes is one hotspot, not two");
+    assert.match(d.note, /not a caterpillar/i, "the screen is told what a hotspot is not");
+    assert.match(d.attribution, /NASA FIRMS/, "and who sent it");
+    const h = d.hotspots.find((x) => x.lat > -1.6 && x.lat < -1.4);
+    assert.ok(h, "one hotspot is near Musanze");
+    assert.equal(h.confidence, "high", "l/n/h becomes a word");
+    assert.match(h.at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00(\.\d+)?Z$/, "acq_date + acq_time become a time");
+    const again = expect(await adv.get("/api/outbreaks?action=hotspots&days=2"), 200);
+    assert.equal(again.count, 2);
+    assert.equal(firmsHits, before + 1, "the second look is served from what was stored, not from NASA");
+  });
+  await step("hotspots can be sorted from a place, and farmers cannot ask for them", async () => {
+    const d = expect(await adv.get(`/api/outbreaks?action=hotspots&days=2&lat=${X.lat}&lng=${X.lng}`), 200);
+    assert.ok(typeof d.hotspots[0].distanceKm === "number", "each one gets a distance from the farm given");
+    assert.ok(d.hotspots[0].distanceKm < d.hotspots[1].distanceKm, "and the list is nearest first");
+    expect(await f1.get("/api/outbreaks?action=hotspots"), 403, "a farmer has no use for this screen");
+  });
+  await step("without a key the satellites are simply off, and nothing is invented", async () => {
+    const demo = new Client("demo", DEMO_BASE);
+    expect(await demo.get("/api/demo?action=switch&persona=advisor&next=advisor.html"), 302);
+    const d = expect(await demo.get("/api/outbreaks?action=hotspots"), 200);
+    assert.equal(d.configured, false, "the demo deployment has no key");
+    assert.equal(d.count, 0, "so it makes up nothing");
+    assert.equal(d.hotspots.length, 0);
+    assert.match(d.message, /FIRMS_MAP_KEY/, "and says exactly what to set");
+    const firmLib = await import("../lib/firms.js");
+    const saved = process.env.FIRMS_MAP_KEY;
+    process.env.FIRMS_MAP_KEY = "";
+    await assert.rejects(firmLib.fetchHotspots(), /FIRMS_MAP_KEY/);
+    assert.equal(firmLib.firmsConfigured(), false);
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    assert.match(await read("advisor.html"), /id="satelliteBox"/, "the advisor page has a place for the card");
+    assert.match(await read("js/advisor.js"), /async function renderSatellite/, "and draws it with the outbreak tab");
+    assert.match(await read("js/admin.js"), /Satellite hotspots/, "the admin health panel names it");
+    assert.match(await read(".env.example"), /FIRMS_MAP_KEY=/, "the variable is documented where variables are documented");
+    process.env.FIRMS_MAP_KEY = saved;
+    const rows = await pool.query("SELECT count(*)::int AS n FROM satellite_hotspots");
+    assert.ok(rows.rows[0].n >= 2, "the hotspots that were fetched are in the table");
+  });
+  await step("the CSV is read by name, so a new first column cannot break it", async () => {
+    const firmLib = await import("../lib/firms.js");
+    const rows = firmLib.parseCsv([
+      "latitude,longitude,acq_date,acq_time,confidence,frp,satellite",
+      "-1.5,29.6,2026-11-12,0812,95,4.2,N",
+      "-1.6,29.7,2026-11-12,0815,40,1.1,N",
+      "not,a,row", "",
+    ].join("\n"));
+    assert.equal(rows.length, 2, "junk rows are dropped, not guessed at");
+    assert.ok(rows.some((r) => r.confidence === "high"), "a 0-100 confidence becomes a word");
+    assert.ok(rows.some((r) => r.confidence === "low"), "and so does a weak one");
+    assert.equal(rows[0].at, "2026-11-12T08:15:00Z", "newest first");
+    const order = firmLib.parseCsv([
+      "latitude,longitude,acq_date,acq_time,confidence",
+      "-1.5,29.6,2026-11-11,0812,h",
+      "-1.5,29.6,2026-11-12,0812,h",
+    ].join("\n"));
+    assert.ok(order[0].at > order[1].at, "newest first");
+  });
+
   console.log("A homepage that reacts");
   await step("the demo scan and the command palette are wired up and translated", async () => {
     const fs = await import("node:fs/promises");
@@ -1127,5 +1215,6 @@ try {
   try { smtp.close(); } catch {}
   vision.close();
   climate.close();
+  firms.close();
   await pool.end();
 }

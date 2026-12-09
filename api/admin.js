@@ -7,6 +7,7 @@ import { api, HttpError, str, email as emailField, oneOf, id as idField, paging 
 import { one, many, query, tx, dbConfigured, describeConnection, dbFailure } from "../lib/db.js";
 import { getUser, hashPassword, randomToken, USER_COLUMNS, publicUser } from "../lib/auth.js";
 import { getSettings, updateSettings, logActivity } from "../lib/system.js";
+import { firmsConfigured, lastFetchAt } from "../lib/firms.js";
 import { emailConfigured, emailConfig, retryEmail, renderEmail, sendEmail } from "../lib/mailer.js";
 import { visionConfigured, visionProvider } from "../lib/vision.js";
 import { brainConfigured } from "../lib/brain.js";
@@ -94,9 +95,15 @@ export default api(
           // Redacted: enough for a "status" page to explain why nothing saves, no infra details.
           return { ...base, message: db ? "Database connected" : failure?.client || "Database unavailable" };
         }
+        // satellites are optional: the health line says whether they are on, never pretends
+        let satellite = { configured: false, lastFetch: null };
+        try {
+          satellite = { configured: firmsConfigured(), lastFetch: await lastFetchAt() };
+        } catch { /* no table yet, or the database is unhappy: the rest of health still answers */ }
         const cfg = emailConfig();
         return {
           ...base,
+          satellite: satellite,
           dbTarget: describeConnection(),
           dbError: db ? null : { code: failure.code, message: failure.client },
           dbHelp: db ? null : failure.help,
