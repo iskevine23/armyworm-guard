@@ -395,6 +395,10 @@ $('farmForm').addEventListener('submit', async (e) => {
     toast(t('f_saved_db'), 'ok');
   } catch (err) { $('farmStatus').textContent = err.message; }
 });
+// the lock card on this tab: off unless a PIN was set on this phone (js/pin.js)
+if (typeof Pin !== 'undefined') {
+  Pin.mountCard({ btn: $('pinBtn'), off: $('pinOff'), status: $('pinStatus'), user: () => ME && ME.id ? ME : null });
+}
 $('pwForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   await busy($('pwBtn'), () => API.post('/api/auth?action=change-password', { currentPassword: $('pwCur').value, newPassword: $('pwNew').value }));

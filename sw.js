@@ -1,11 +1,11 @@
 // Network-first service worker: always tries the network so new deployments show up at once,
 // and falls back to the last cached copy when the phone is offline (shell + advisor directory).
 // API calls (and therefore every logged-in data request) are never cached.
-const CACHE = 'umurima-v18';
+const CACHE = 'umurima-v19';
 const SHELL = [
-  './', 'index.html', 'login.html', 'farmer.html', 'css/style.css?v=18',
-  'js/i18n.js?v=18', 'js/offline.js?v=18', 'js/brain-offline.js?v=18', 'js/ui.js?v=18', 'js/motion.js?v=18', 'js/store.js?v=18', 'js/scanner.js?v=18', 'js/result.js?v=18', 'js/home.js?v=18',
-  'js/districts.js?v=18', 'js/nearby.js?v=18', 'js/threads.js?v=18', 'js/farmer.js?v=18', 'js/assistant.js?v=18', 'js/command.js?v=18',
+  './', 'index.html', 'login.html', 'farmer.html', 'css/style.css?v=19',
+  'js/i18n.js?v=19', 'js/offline.js?v=19', 'js/pin.js?v=19', 'js/brain-offline.js?v=19', 'js/ui.js?v=19', 'js/motion.js?v=19', 'js/store.js?v=19', 'js/scanner.js?v=19', 'js/result.js?v=19', 'js/home.js?v=19',
+  'js/districts.js?v=19', 'js/nearby.js?v=19', 'js/threads.js?v=19', 'js/farmer.js?v=19', 'js/assistant.js?v=19', 'js/command.js?v=19',
   'data/directory.json', 'manifest.webmanifest', 'icons/icon-192.png'
 ];
 

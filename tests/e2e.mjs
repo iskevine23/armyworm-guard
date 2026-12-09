@@ -901,6 +901,34 @@ try {
     assert.match(assistant, /d\.offline/, "and an answer computed on the phone is marked as such");
   });
 
+  await step("a PIN can stand in front of the copy of the farm the phone keeps", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    const pin = await read("js/pin.js");
+    assert.match(pin, /umurima\.pin'/, "the PIN is stored under its own key");
+    assert.match(pin, /crypto\.subtle\.digest\('SHA-256'/, "never as the digits themselves");
+    assert.match(pin, /const MAX_TRIES = 5/, "five wrong tries is the end of it");
+    assert.match(pin, /const LENGTH = 4/, "four digits");
+    assert.match(pin, /Offline\.forget\(\)/, "giving up wipes the saved copy, not just the screen");
+    const ui = await read("js/ui.js");
+    assert.match(ui, /Pin\.forUser\(SESSION\.user\.id\) && !Pin\.unlocked/, "the lock is checked before the dashboard is drawn");
+    assert.match(ui, /Pin\.lock\(\)/, "logging out puts the lock back");
+    const css = await read("css/style.css");
+    assert.match(css, /\.pin-gate\{[^}]*position:fixed; inset:0; z-index:3000/, "the screen covers everything, the assistant included");
+    const i18n = await read("js/i18n.js");
+    for (const key of ["pinTitle", "pinWrong", "pinWiped", "pinForgot", "pinSet", "pinOn", "pinOff"]) {
+      assert.equal((i18n.match(new RegExp('"' + key + '"', "g")) || []).length, 2, key + " exists in both languages");
+    }
+    const farmer = await read("farmer.html");
+    assert.match(farmer, /id="pinBtn"/, "the farmer has a switch for it on the account tab");
+    const js = await read("js/farmer.js");
+    assert.match(js, /Pin\.mountCard\(\{ btn: \$\('pinBtn'\)/, "and it is wired");
+    for (const page of ["farmer.html", "advisor.html", "admin.html"]) {
+      assert.match(await read(page), /js\/pin\.js\?v=\d+/, page + " asks for the lock before it draws");
+    }
+    assert.match(await read("sw.js"), /'js\/pin\.js\?v=\d+'/, "and the shell carries it");
+  });
+
   console.log("A homepage that reacts");
   await step("the demo scan and the command palette are wired up and translated", async () => {
     const fs = await import("node:fs/promises");

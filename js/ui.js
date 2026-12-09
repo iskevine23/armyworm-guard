@@ -10,6 +10,9 @@ async function apiCall(method, url, body) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
+  // a locked phone asks the server for nothing until the PIN is in: the farm must not load behind
+  // the lock screen and then be handed over by a peek at the DOM
+  if (typeof Pin !== 'undefined' && Pin.blocked && Pin.blocked()) await Pin.done();
   const canRecall = method === 'GET' && typeof Offline !== 'undefined';
   let res;
   try { res = await fetch(url, opts); }
@@ -50,6 +53,12 @@ const DEMO_PAGES = { farmer: 'farmer.html', advisor: 'advisor.html', admin: 'adm
 async function loadSession() {
   try { SESSION = await API.get('/api/auth?action=me'); }
   catch { SESSION = { user: null }; }
+  // a phone locked with a PIN stays locked until it is opened — before anything is drawn
+  if (SESSION && SESSION.user && typeof Pin !== 'undefined'
+      && Pin.forUser(SESSION.user.id) && !Pin.unlocked(SESSION.user.id)) {
+    const opened = await Pin.ask(SESSION.user);
+    if (!opened) SESSION = { user: null };
+  }
   if (SESSION && SESSION.demo) {
     DEMO.mode = true;
     DEMO.persona = SESSION.demo.persona || (SESSION.user && SESSION.user.role) || 'farmer';
@@ -78,6 +87,7 @@ async function requireRole(roles) {
 async function logout() {
   try { await API.post('/api/auth?action=logout'); } catch {}
   if (typeof Offline !== 'undefined') Offline.forget();   // nothing about this farmer stays on the phone
+  if (typeof Pin !== 'undefined') Pin.lock();             // and the lock is back on for the next person
   location.href = 'index.html';
 }
 
