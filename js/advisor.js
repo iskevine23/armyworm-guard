@@ -31,6 +31,43 @@ async function renderOverview() {
   waiting.slice(0, 8).forEach((r) => cs.appendChild(requestRowEl(r, '#requests-' + r.id, true)));
 }
 
+/* Satellites see heat, not caterpillars. This card says which, every time. */
+async function renderSatellite() {
+  const box = byId('satelliteBox');
+  if (!box) return;
+  box.textContent = '';
+  let d;
+  try { d = await API.get('/api/outbreaks?action=hotspots&days=2'); }
+  catch (err) {
+    box.appendChild(h('div.callout', h('strong', 'Satellite hotspots'), h('div.muted', 'Unavailable right now: ' + err.message)));
+    return;
+  }
+  if (!d.configured) {
+    box.appendChild(h('div.callout', h('strong', 'Satellite hotspots are off'), h('div.muted', d.message)));
+    return;
+  }
+  const head = h('div.row-top',
+    h('span.row-title', d.count + (d.count === 1 ? ' hotspot' : ' hotspots') + ' in the last ' + d.days + ' day' + (d.days === 1 ? '' : 's')),
+    h('span.row-meta', d.fetchedAt ? 'looked ' + fmtAgo(d.fetchedAt) : 'not looked yet'));
+  const card = h('div.card.sat-card', h('h2.sub', 'From space'), head, h('p.muted', d.note));
+  if (d.warning) card.appendChild(h('p.muted', 'NASA did not answer just now, so these may be older: ' + d.warning));
+  if (d.count) {
+    const list = h('div.list');
+    d.hotspots.slice(0, 8).forEach((x) => list.appendChild(h('div.row-card',
+      h('div.row-top',
+        h('span.row-title', x.distanceKm != null ? '≈ ' + x.distanceKm + ' km away' : (x.satellite || 'Satellite') + ' pass'),
+        h('span.row-meta', [fmtAgo(x.at), x.confidence && x.confidence !== 'low' ? x.confidence + ' confidence' : null, typeof x.frp === 'number' ? Math.round(x.frp) + ' MW' : null].filter(Boolean).join(' · '))),
+      h('div.row-meta', h('span', x.lat.toFixed(3) + ', ' + x.lng.toFixed(3))))));
+    card.appendChild(list);
+    card.appendChild(h('p.muted', 'Open it on a map before you drive: ' +
+      d.hotspots.slice(0, 3).map((x) => x.lat.toFixed(3) + ',' + x.lng.toFixed(3)).join(' · ')));
+  } else {
+    card.appendChild(h('p.muted', 'Nothing burning in the window just looked at.'));
+  }
+  card.appendChild(h('p.muted.risk-basis', d.attribution));
+  box.appendChild(card);
+}
+
 function renderProfile() {
   const a = PROFILE.advisor || {};
   byId('pName').value = ME.fullName || '';
@@ -65,6 +102,7 @@ async function onTab(name, id) {
     else if (name === 'requests') await renderCases(byId('casesBox'), id, 'advisor');
     else if (name === 'outbreaks') {
       byId('outbreaksHead').style.display = id ? 'none' : 'block';
+      renderSatellite().catch(() => {});
       await renderOutbreaks(byId('outbreaksBox'), id, 'advisor');
     } else if (name === 'scans') {
       const cov = (PROFILE.advisor && PROFILE.advisor.coverageDistricts) || [];

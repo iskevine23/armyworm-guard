@@ -5,13 +5,14 @@
 //   POST ?action=assign&id=   advisor (self) / admin { advisorId }
 //   POST ?action=note&id=     advisor/admin   { note }
 //   GET  ?action=nearby       farmer          CONFIRMED outbreaks near the farmer's farm (warnings)
-import { api, HttpError, str, oneOf, id as idField, paging } from "../lib/http.js";
+import { api, HttpError, str, oneOf, id as idField, paging, num } from "../lib/http.js";
 import { one, many, tx } from "../lib/db.js";
 import { getUser } from "../lib/auth.js";
 import { ACTIVE_STATUSES, ALL_STATUSES, farmersInArea } from "../lib/outbreak.js";
 import { notifyUsers, admins, advisorsFor } from "../lib/notify.js";
 import { getSettings, logActivity } from "../lib/system.js";
 import { haversineKm } from "../lib/spread.js";
+import { firmsConfigured, hotspotsFresh, cachedHotspots, lastFetchAt, SOURCE, ATTRIBUTION, HOTSPOT_NOTE } from "../lib/firms.js";
 import { formatScan } from "../lib/format.js";
 
 const LABEL = {
@@ -237,6 +238,44 @@ export default api(
         });
         await logActivity(user.id, "outbreak_note", "outbreak", a.id, null, ip);
         return { alert: fmt(await load(a.id)) };
+      },
+    },
+
+    // Satellites, not caterpillars: heat anomalies near the districts this advisor covers.
+    // Optional by design — without FIRMS_MAP_KEY it says so instead of inventing anything.
+    "GET hotspots": {
+      auth: ["advisor", "admin"],
+      fn: async ({ query: q }) => {
+        const days = Math.min(5, Math.max(1, Math.round(Number(q.days) || 1)));
+        const lastFetch = await lastFetchAt().catch(() => null);
+        if (!firmsConfigured()) {
+          return {
+            ok: true, configured: false, source: SOURCE, attribution: ATTRIBUTION, note: HOTSPOT_NOTE,
+            lastFetch, count: 0, hotspots: [],
+            message: "Satellites are off. Add FIRMS_MAP_KEY on the server to show NASA hotspots here.",
+          };
+        }
+        let warning = null;
+        let fetchedAt = lastFetch;
+        try {
+          const r = await hotspotsFresh({ days });
+          fetchedAt = r.fetchedAt;
+        } catch (err) {
+          // a NASA outage must not empty the screen: show what was stored, and say it is old
+          warning = err.message || "The satellite service could not be reached.";
+        }
+        let list = await cachedHotspots({ hours: Math.max(24, days * 24) });
+        const lat = num(q.lat, { min: -90, max: 90, name: "Latitude" });
+        const lng = num(q.lng, { min: -180, max: 180, name: "Longitude" });
+        if (lat !== null && lng !== null) {
+          const from = { lat, lng };
+          list = list.map((h) => ({ ...h, distanceKm: Math.round(haversineKm(from, h) * 10) / 10 }))
+            .sort((a, b) => a.distanceKm - b.distanceKm);
+        }
+        return {
+          ok: true, configured: true, source: SOURCE, attribution: ATTRIBUTION, note: HOTSPOT_NOTE,
+          days, fetchedAt, warning, count: list.length, hotspots: list.slice(0, 100),
+        };
       },
     },
 

@@ -160,6 +160,30 @@ Behaviour that follows from it:
   `nutrient_confidence`
 - adding a nutrient is a data change: one entry in `lib/nutrients.js`
 
+## Satellites see heat, not caterpillars (`lib/firms.js`)
+
+Advisors get one more signal beside the outbreak alerts: **NASA FIRMS hotspots** — heat anomalies
+picked up by the VIIRS sensor on a NOAA satellite, for Rwanda and a margin over the border.
+`GET /api/outbreaks?action=hotspots&days=1..5[&lat=&lng=]` (advisor or admin), rendered as a card on
+the Outbreaks tab and as one line in the admin health panel.
+
+The honest part matters more than the feature:
+
+- A hotspot is **a fire, a hot field, a burning heap — not a caterpillar**. Every screen that shows
+  one carries that sentence, and the API returns it as `note`, so no client can quietly drop it.
+- **No key, no pretence.** Without `FIRMS_MAP_KEY` the endpoint answers `configured: false` with a
+  message naming the variable, the card says the satellites are off, and the admin panel shows it as
+  off-and-optional. The demo deployment runs without the key on purpose, so the off-path is what a
+  reviewer sees.
+- **One look every three hours.** Fetched rows are stored in `satellite_hotspots` (migration 6,
+  keyed on `lat, lng, acq_at`, so a satellite pass seen twice is stored once) and reused for
+  `FIRMS_CACHE_HOURS`. A screen refresh never hits NASA; `FIRMS_CACHE_HOURS=0` in the tests makes
+  that checkable. Rows older than seven days are swept.
+- **A NASA outage is not an empty sky.** If the fetch fails the stored hotspots are still served,
+  with a `warning` saying they may be older.
+- The CSV is parsed by **column name**, not position — the feed sometimes grows a `country_id`
+  column first, and that should never shift every hotspot one field to the left.
+
 ## Field conditions from NASA POWER (`lib/climate.js`, `api/climate.js`)
 
 `GET /api/climate?action=field` answers the question a photo cannot: *is this field short of water,
@@ -486,6 +510,7 @@ api/demo.js           demo deployment: status and the no-login role switcher
 api/predict-spread.js unchanged public calculation
 lib/                  database, auth, mailer, outbreak engine, access rules, vision, validation
 lib/idempotency.js    the server's memory of keys, so a retried write happens once
+lib/firms.js          NASA hotspots: fetch, parse, cache — off unless FIRMS_MAP_KEY is set
 lib/brain.js          the assistant: topics, matching and answers — no model, no network
 lib/vision.js         leaf photo analysis behind a provider seam (any OpenAI-compatible API)
 lib/crops.js          crop catalog: names, pests, water need, heat limit (add a crop here)
@@ -494,7 +519,7 @@ lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route polic
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin, build-brain (the offline bundle)
-tests/e2e.mjs         83 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         87 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
@@ -509,6 +534,7 @@ Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
 4. **Environment variables**: Settings → Environment Variables. Add everything marked REQUIRED in
    `.env.example`: `JWT_SECRET`, `VISION_API_KEY`, `APP_URL`, `BOOTSTRAP_ADMIN_EMAIL`, and the
    `SMTP_*` + `EMAIL_FROM` values (or `GMAIL_*`). Keep `TELEGRAM_BOT_TOKEN` if you used it before.
+   Optional: `FIRMS_MAP_KEY` for satellite hotspots (the feature stays off, honestly, without it).
 5. **Redeploy** (Deployments → ⋯ → Redeploy). The tables are created on the first request.
 6. Open the site → **Sign up** with the `BOOTSTRAP_ADMIN_EMAIL` address → you are the administrator.
    (Alternative: `npm run create-admin -- you@example.org "Your Name"` from your computer with

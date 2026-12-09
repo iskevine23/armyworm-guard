@@ -85,6 +85,24 @@ export const MIGRATIONS = [
       CREATE INDEX IF NOT EXISTS idempotency_created_idx ON idempotency (created_at);
     `,
   },
+  {
+    version: 6,
+    what: "satellite hotspots from NASA FIRMS, cached so a screen refresh does not hammer NASA",
+    sql: `
+      CREATE TABLE IF NOT EXISTS satellite_hotspots (
+        lat DOUBLE PRECISION NOT NULL,
+        lng DOUBLE PRECISION NOT NULL,
+        acq_at TIMESTAMPTZ NOT NULL,
+        confidence TEXT,
+        frp REAL,
+        satellite TEXT,
+        instrument TEXT,
+        fetched_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (lat, lng, acq_at)
+      );
+      CREATE INDEX IF NOT EXISTS satellite_hotspots_acq_idx ON satellite_hotspots (acq_at DESC);
+    `,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.reduce((n, m) => Math.max(n, m.version), 1);

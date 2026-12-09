@@ -19,7 +19,10 @@ async function renderOverview() {
     item(hl.email, 'Email', (hl.emailProvider || '') + (hl.emailFrom ? ' · from ' + hl.emailFrom : ''), 'not configured — set SMTP_* or GMAIL_* variables'),
     item(hl.assistant, 'Assistant', 'ready · runs in the app, no API key', 'unavailable'),
     item(hl.vision, 'Photo analysis', 'configured · ' + (hl.visionProvider === 'gemini' ? 'Google Gemini' : hl.visionProvider || 'unknown provider'), 'not configured — set VISION_API_KEY (or GEMINI_API_KEY)'),
-    item(!!hl.appUrl, 'APP_URL', hl.appUrl || '', 'not set — email links use the request address'));
+    item(!!hl.appUrl, 'APP_URL', hl.appUrl || '', 'not set — email links use the request address'),
+    item(!!(hl.satellite && hl.satellite.configured), 'Satellite hotspots',
+      'on · last look ' + (hl.satellite && hl.satellite.lastFetch ? fmtAgo(hl.satellite.lastFetch) : 'never'),
+      'off — set FIRMS_MAP_KEY (optional)'));
 
   const users = st.users;
   const openReq = sumBy(st.requests, ['status', 'open']) + sumBy(st.requests, ['status', 'in_progress']) + sumBy(st.requests, ['status', 'awaiting_farmer']);
