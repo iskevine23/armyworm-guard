@@ -96,6 +96,34 @@ if (typeof Offline !== 'undefined') {
   else Offline.watch();
 }
 
+/* ---------------- language ---------------- */
+
+// Fill every marked element from the dictionary. Used by the staff screens, which (unlike the
+// farmer dashboard) have no page-specific applyLang of their own.
+function applyI18n(root) {
+  const scope = root || document;
+  scope.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  scope.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  scope.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  scope.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  if (typeof lang === 'string') document.documentElement.lang = lang;
+}
+
+const storedLangChoice = () => { try { return localStorage.getItem('lang'); } catch { return null; } };
+
+// The selector in the header, on a page that does not have the farmer's own wiring.
+function setupLangSelect(select, onChange) {
+  if (!select) return;
+  select.value = lang;
+  select.addEventListener('change', () => {
+    lang = select.value === 'rw' ? 'rw' : 'en';
+    try { localStorage.setItem('lang', lang); } catch { /* private mode */ }
+    applyI18n();
+    if (onChange) onChange(lang);
+    API.put('/api/me?action=profile', { preferredLang: lang }).catch(() => {});
+  });
+}
+
 /* ---------------- DOM ---------------- */
 
 // h('div.card', { onclick, dataset, style, type, ... }, child, 'text', [children])

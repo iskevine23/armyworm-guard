@@ -11,15 +11,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
-<link rel="stylesheet" href="css/style.css?v=20" />
+<link rel="stylesheet" href="css/style.css?v=21" />
 </head>
 <body>
 <div id="scrollProgress" aria-hidden="true"></div>
 <div class="field-texture"></div>
 <div class="wrap wide">
   <header class="site-header">
-    <a class="wordmark" href="index.html"><svg class="wm-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C4 11 11 4 20 4c0 9-7 16-16 16Z"/><path d="M4 20C8 16 12 12 17 8" fill="none"/></svg>Umurima <small class="tag-role">Admin</small></a>
+    <a class="wordmark" href="index.html"><svg class="wm-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C4 11 11 4 20 4c0 9-7 16-16 16Z"/><path d="M4 20C8 16 12 12 17 8" fill="none"/></svg>Umurima <small class="tag-role" data-i18n="ad_adminTag">Admin</small></a>
     <div class="header-right">
+      <select id="langSelect" aria-label="Language">
+        <option value="en">English</option>
+        <option value="rw">Kinyarwanda</option>
+      </select>
       <div id="accountBar" class="account-bar"></div>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteMenu">
         <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -28,118 +32,118 @@
     </div>
   </header>
 
-  <nav class="tabs" id="siteMenu" aria-label="Administration">
-    <button type="button" data-view="overview">Overview</button>
-    <button type="button" data-view="users">Users</button>
-    <button type="button" data-view="scans">Scans</button>
-    <button type="button" data-view="requests">Requests</button>
-    <button type="button" data-view="outbreaks">Outbreaks</button>
-    <button type="button" data-view="settings">Settings</button>
-    <button type="button" data-view="emails">Emails</button>
-    <button type="button" data-view="activity">Activity</button>
-    <button type="button" data-view="reports">Reports</button>
+  <nav class="tabs" id="siteMenu" data-i18n-aria="ad_nav" aria-label="Administration">
+    <button type="button" data-view="overview" data-i18n="ad_overview">Overview</button>
+    <button type="button" data-view="users" data-i18n="ad_users">Users</button>
+    <button type="button" data-view="scans" data-i18n="ad_scans">Scans</button>
+    <button type="button" data-view="requests" data-i18n="ad_requests">Requests</button>
+    <button type="button" data-view="outbreaks" data-i18n="ad_outbreaks">Outbreaks</button>
+    <button type="button" data-view="settings" data-i18n="ad_settings">Settings</button>
+    <button type="button" data-view="emails" data-i18n="ad_emails">Emails</button>
+    <button type="button" data-view="activity" data-i18n="ad_activity">Activity</button>
+    <button type="button" data-view="reports" data-i18n="ad_reports">Reports</button>
   </nav>
 
   <div id="view-overview" class="view">
-    <h1>System overview</h1>
+    <h1 data-i18n="ad_systemOverview">System overview</h1>
     <div id="health" class="health"></div>
     <div class="stats" id="adminStats"></div>
-    <h2 class="sub">Scans per day (last 30 days)</h2>
+    <h2 class="sub" data-i18n="ad_scansPerDay">Scans per day (last 30 days)</h2>
     <div id="chart" class="chart"></div>
-    <h2 class="sub">Districts (last 30 days)</h2>
+    <h2 class="sub" data-i18n="ad_districts30">Districts (last 30 days)</h2>
     <div id="districtTable"></div>
   </div>
 
   <div id="view-users" class="view">
-    <h1>Users and permissions</h1>
+    <h1 data-i18n="ad_usersTitle">Users and permissions</h1>
     <div class="filters">
-      <input type="search" id="uQ" placeholder="Search name, email, phone, district" aria-label="Search users" />
-      <select id="uRole" aria-label="Role"><option value="">All roles</option><option value="farmer">Farmers</option><option value="advisor">Advisors</option><option value="admin">Administrators</option></select>
-      <select id="uStatus" aria-label="Status"><option value="">Any status</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
-      <button type="button" class="secondary" id="uGo">Search</button>
-      <button type="button" id="uAdd">Add user</button>
+      <input type="search" id="uQ" placeholder="Search name, email, phone, district" data-i18n-placeholder="ad_searchPh" aria-label="Search users" data-i18n-aria="ad_searchUsers" />
+      <select id="uRole" aria-label="Role" data-i18n-aria="ad_role"><option value="" data-i18n="ad_allRoles">All roles</option><option value="farmer" data-i18n="ad_farmers">Farmers</option><option value="advisor" data-i18n="ad_advisors">Advisors</option><option value="admin" data-i18n="ad_admins">Administrators</option></select>
+      <select id="uStatus" aria-label="Status" data-i18n-aria="ad_status"><option value="" data-i18n="ad_anyStatus">Any status</option><option value="active" data-i18n="ad_active">Active</option><option value="suspended" data-i18n="ad_suspended">Suspended</option></select>
+      <button type="button" class="secondary" id="uGo" data-i18n="ad_search">Search</button>
+      <button type="button" id="uAdd" data-i18n="ad_addUser">Add user</button>
     </div>
     <p class="muted" id="uCount"></p>
     <div id="uList" class="table-wrap"></div>
   </div>
 
-  <div id="view-scans" class="view"><h1>All scans</h1><div id="scansBox"></div></div>
+  <div id="view-scans" class="view"><h1 data-i18n="ad_allScans">All scans</h1><div id="scansBox"></div></div>
   <div id="view-requests" class="view"><div id="casesBox"></div></div>
-  <div id="view-outbreaks" class="view"><div id="outbreaksHead"><h1>Outbreak alerts</h1></div><div id="outbreaksBox"></div></div>
+  <div id="view-outbreaks" class="view"><div id="outbreaksHead"><h1 data-i18n="ad_outbreaksTitle">Outbreak alerts</h1></div><div id="outbreaksBox"></div></div>
 
   <div id="view-settings" class="view">
-    <h1>Settings</h1>
+    <h1 data-i18n="ad_settings">Settings</h1>
     <form id="setForm" novalidate>
-      <h2 class="sub">Automatic outbreak detection</h2>
-      <p class="muted">An alert is raised when at least <em>N</em> different farmers report qualifying damage within the radius and time window. Repeat scans by one farmer count once. Only scans with a real location (GPS or saved farm) count.</p>
+      <h2 class="sub" data-i18n="ad_detection">Automatic outbreak detection</h2>
+      <p class="muted" data-i18n="ad_detectionHelp">An alert is raised when at least N different farmers report qualifying damage within the radius and time window. Repeat scans by one farmer count once. Only scans with a real location (GPS or saved farm) count.</p>
       <div class="grid3">
-        <div class="field"><label for="sMin">Different farmers needed</label><input type="number" id="sMin" min="2" max="100" step="1" /></div>
-        <div class="field"><label for="sRad">Radius (km)</label><input type="number" id="sRad" min="0.5" max="100" step="0.5" /></div>
-        <div class="field"><label for="sWin">Time window (days)</label><input type="number" id="sWin" min="1" max="60" step="1" /></div>
-        <div class="field"><label for="sConf">Minimum AI confidence (0–1)</label><input type="number" id="sConf" min="0" max="1" step="0.05" /></div>
+        <div class="field"><label for="sMin" data-i18n="ad_farmersNeeded">Different farmers needed</label><input type="number" id="sMin" min="2" max="100" step="1" /></div>
+        <div class="field"><label for="sRad" data-i18n="ad_radius">Radius (km)</label><input type="number" id="sRad" min="0.5" max="100" step="0.5" /></div>
+        <div class="field"><label for="sWin" data-i18n="ad_window">Time window (days)</label><input type="number" id="sWin" min="1" max="60" step="1" /></div>
+        <div class="field"><label for="sConf" data-i18n="ad_minConf">Minimum AI confidence (0–1)</label><input type="number" id="sConf" min="0" max="1" step="0.05" /></div>
       </div>
-      <div class="field"><span class="label-like">Damage stages that count</span>
+      <div class="field"><span class="label-like" data-i18n="ad_stagesCount">Damage stages that count</span>
         <div class="checks">
-          <label class="check"><input type="checkbox" name="stage" value="early" /> early</label>
-          <label class="check"><input type="checkbox" name="stage" value="moderate" /> moderate</label>
-          <label class="check"><input type="checkbox" name="stage" value="severe" /> severe</label>
+          <label class="check"><input type="checkbox" name="stage" value="early" /> <span data-i18n="stage_early">early</span></label>
+          <label class="check"><input type="checkbox" name="stage" value="moderate" /> <span data-i18n="stage_moderate">moderate</span></label>
+          <label class="check"><input type="checkbox" name="stage" value="severe" /> <span data-i18n="stage_severe">severe</span></label>
         </div></div>
-      <label class="check"><input type="checkbox" id="sNotifyFarmers" /> Email farmers in the area when an advisor confirms an outbreak</label>
+      <label class="check"><input type="checkbox" id="sNotifyFarmers" /> <span data-i18n="ad_notifyFarmers">Email farmers in the area when an advisor confirms an outbreak</span></label>
 
-      <h2 class="sub">Usage limits</h2>
+      <h2 class="sub" data-i18n="ad_limits">Usage limits</h2>
       <div class="grid3">
-        <div class="field"><label for="sPub">Free scans per visitor (IP) per day</label><input type="number" id="sPub" min="0" max="1000" /></div>
-        <div class="field"><label for="sFarm">Scans per farmer per day</label><input type="number" id="sFarm" min="1" max="1000" /></div>
-        <div class="field"><label for="sChat">Assistant questions per user per day</label><input type="number" id="sChat" min="0" max="2000" /></div>
+        <div class="field"><label for="sPub" data-i18n="ad_pubLimit">Free scans per visitor (IP) per day</label><input type="number" id="sPub" min="0" max="1000" /></div>
+        <div class="field"><label for="sFarm" data-i18n="ad_farmLimit">Scans per farmer per day</label><input type="number" id="sFarm" min="1" max="1000" /></div>
+        <div class="field"><label for="sChat" data-i18n="ad_chatLimit">Assistant questions per user per day</label><input type="number" id="sChat" min="0" max="2000" /></div>
       </div>
-      <h2 class="sub">Accounts and requests</h2>
-      <label class="check"><input type="checkbox" id="sReg" /> Farmers can create their own accounts</label>
-      <label class="check"><input type="checkbox" id="sAssign" /> Assign new help requests automatically to the advisor covering the district with the fewest open cases</label>
-      <div class="actions"><button type="submit" id="sSave">Save settings</button></div>
+      <h2 class="sub" data-i18n="ad_accounts">Accounts and requests</h2>
+      <label class="check"><input type="checkbox" id="sReg" /> <span data-i18n="ad_regOpen">Farmers can create their own accounts</span></label>
+      <label class="check"><input type="checkbox" id="sAssign" /> <span data-i18n="ad_autoAssign">Assign new help requests automatically to the advisor covering the district with the fewest open cases</span></label>
+      <div class="actions"><button type="submit" id="sSave" data-i18n="ad_saveSettings">Save settings</button></div>
     </form>
   </div>
 
   <div id="view-emails" class="view">
-    <h1>Email log</h1>
-    <p class="muted">Every email the system sends is recorded here with its delivery result.</p>
+    <h1 data-i18n="ad_emailLog">Email log</h1>
+    <p class="muted" data-i18n="ad_emailLogHelp">Every email the system sends is recorded here with its delivery result.</p>
     <div class="filters">
-      <select id="eStatus" aria-label="Status"><option value="">All</option><option value="sent">Sent</option><option value="failed">Failed</option><option value="pending">Pending</option><option value="skipped">Skipped (user turned emails off)</option></select>
-      <button type="button" class="secondary" id="eGo">Show</button>
-      <button type="button" class="secondary" id="eRetryAll">Retry failed (last 3 days)</button>
-      <input type="email" id="eTestTo" placeholder="test address" aria-label="Test email address" />
-      <button type="button" id="eTest">Send test email</button>
+      <select id="eStatus" aria-label="Status" data-i18n-aria="ad_status"><option value="">All</option><option value="sent">Sent</option><option value="failed">Failed</option><option value="pending">Pending</option><option value="skipped">Skipped (user turned emails off)</option></select>
+      <button type="button" class="secondary" id="eGo" data-i18n="ad_show">Show</button>
+      <button type="button" class="secondary" id="eRetryAll" data-i18n="ad_retryFailed">Retry failed (last 3 days)</button>
+      <input type="email" id="eTestTo" placeholder="test address" data-i18n-placeholder="ad_testAddr" aria-label="Test email address" data-i18n-aria="ad_testAddr" />
+      <button type="button" id="eTest" data-i18n="ad_sendTest">Send test email</button>
     </div>
     <div id="eList" class="table-wrap"></div>
   </div>
 
   <div id="view-activity" class="view">
-    <h1>Activity log</h1>
+    <h1 data-i18n="ad_activityLog">Activity log</h1>
     <div id="aList" class="table-wrap"></div>
-    <div class="actions"><button type="button" class="secondary" id="aMore">Load more</button></div>
+    <div class="actions"><button type="button" class="secondary" id="aMore" data-i18n="ad_loadMore">Load more</button></div>
   </div>
 
   <div id="view-reports" class="view">
-    <h1>Reports</h1>
-    <p class="muted">Download CSV files (open in Excel or Google Sheets). Leave the dates empty for everything.</p>
+    <h1 data-i18n="ad_reports">Reports</h1>
+    <p class="muted" data-i18n="ad_reportsHelp">Download CSV files (open in Excel or Google Sheets). Leave the dates empty for everything.</p>
     <div class="filters">
-      <label>From <input type="date" id="rFrom" /></label>
-      <label>To <input type="date" id="rTo" /></label>
+      <label><span data-i18n="ad_from">From</span> <input type="date" id="rFrom" /></label>
+      <label><span data-i18n="ad_to">To</span> <input type="date" id="rTo" /></label>
     </div>
     <div class="report-grid" id="reportGrid"></div>
   </div>
   <datalist id="districts"></datalist>
 </div>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script defer src="js/i18n.js?v=20"></script>
-<script defer src="js/offline.js?v=20"></script>
-<script defer src="js/pin.js?v=20"></script>
-<script defer src="js/ui.js?v=20"></script>
-<script defer src="js/motion.js?v=20"></script>
-<script defer src="js/districts.js?v=20"></script>
-<script defer src="js/threads.js?v=20"></script>
-<script defer src="js/staff.js?v=20"></script>
-<script defer src="js/admin.js?v=20"></script>
-<script defer src="js/assistant.js?v=20"></script>
-<script defer src="js/command.js?v=20"></script>
+<script defer src="js/i18n.js?v=21"></script>
+<script defer src="js/offline.js?v=21"></script>
+<script defer src="js/pin.js?v=21"></script>
+<script defer src="js/ui.js?v=21"></script>
+<script defer src="js/motion.js?v=21"></script>
+<script defer src="js/districts.js?v=21"></script>
+<script defer src="js/threads.js?v=21"></script>
+<script defer src="js/staff.js?v=21"></script>
+<script defer src="js/admin.js?v=21"></script>
+<script defer src="js/assistant.js?v=21"></script>
+<script defer src="js/command.js?v=21"></script>
 </body>
 </html>

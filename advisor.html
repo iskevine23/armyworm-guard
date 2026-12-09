@@ -11,15 +11,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
-<link rel="stylesheet" href="css/style.css?v=20" />
+<link rel="stylesheet" href="css/style.css?v=21" />
 </head>
 <body>
 <div id="scrollProgress" aria-hidden="true"></div>
 <div class="field-texture"></div>
 <div class="wrap wide">
   <header class="site-header">
-    <a class="wordmark" href="index.html"><svg class="wm-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C4 11 11 4 20 4c0 9-7 16-16 16Z"/><path d="M4 20C8 16 12 12 17 8" fill="none"/></svg>Umurima <small class="tag-role">Advisor</small></a>
+    <a class="wordmark" href="index.html"><svg class="wm-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C4 11 11 4 20 4c0 9-7 16-16 16Z"/><path d="M4 20C8 16 12 12 17 8" fill="none"/></svg>Umurima <small class="tag-role" data-i18n="st_advisorTag">Advisor</small></a>
     <div class="header-right">
+      <select id="langSelect" aria-label="Language">
+        <option value="en">English</option>
+        <option value="rw">Kinyarwanda</option>
+      </select>
       <div id="accountBar" class="account-bar"></div>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="siteMenu">
         <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -28,66 +32,66 @@
     </div>
   </header>
 
-  <nav class="tabs" id="siteMenu" aria-label="Advisor dashboard">
-    <button type="button" data-view="overview">Overview</button>
-    <button type="button" data-view="requests">Farmer cases</button>
-    <button type="button" data-view="outbreaks">Outbreak alerts</button>
-    <button type="button" data-view="scans">Scan reports</button>
-    <button type="button" data-view="profile">My profile</button>
+  <nav class="tabs" id="siteMenu" data-i18n-aria="st_navAdvisor" aria-label="Advisor dashboard">
+    <button type="button" data-view="overview" data-i18n="st_overview">Overview</button>
+    <button type="button" data-view="requests" data-i18n="st_cases">Farmer cases</button>
+    <button type="button" data-view="outbreaks" data-i18n="st_outbreaks">Outbreak alerts</button>
+    <button type="button" data-view="scans" data-i18n="st_scans">Scan reports</button>
+    <button type="button" data-view="profile" data-i18n="st_profile">My profile</button>
   </nav>
 
   <div id="view-overview" class="view">
     <h1 id="hello">Hello</h1>
     <div id="coverageNote" class="callout" style="display:none"></div>
     <div class="stats" id="advStats"></div>
-    <h2 class="sub">Open outbreak alerts</h2>
+    <h2 class="sub" data-i18n="st_openAlerts">Open outbreak alerts</h2>
     <div id="ovAlerts" class="list"></div>
-    <h2 class="sub">Cases waiting for you</h2>
+    <h2 class="sub" data-i18n="st_waitingCases">Cases waiting for you</h2>
     <div id="ovCases" class="list"></div>
   </div>
   <div id="view-requests" class="view"><div id="casesBox"></div></div>
-  <div id="view-outbreaks" class="view"><div id="outbreaksHead"><h1>Outbreak alerts</h1>
-    <p class="lede">Raised automatically when enough different farmers report serious damage close together. Investigate, then confirm or mark as a false alarm.</p></div>
+  <div id="view-outbreaks" class="view"><div id="outbreaksHead"><h1 data-i18n="st_outbreaks">Outbreak alerts</h1>
+    <p class="lede" data-i18n="st_outbreaksLede">Raised automatically when enough different farmers report serious damage close together. Investigate, then confirm or mark as a false alarm.</p></div>
     <div id="satelliteBox"></div>
     <div id="outbreaksBox"></div></div>
-  <div id="view-scans" class="view"><h1>Scan reports</h1><div id="scansBox"></div></div>
+  <div id="view-scans" class="view"><h1 data-i18n="st_scans">Scan reports</h1><div id="scansBox"></div></div>
   <div id="view-profile" class="view">
-    <h1>My profile</h1>
+    <h1 data-i18n="st_profile">My profile</h1>
     <form id="profForm" novalidate>
       <div class="grid2">
-        <div class="field"><label for="pName">Full name</label><input type="text" id="pName" maxlength="120" /></div>
-        <div class="field"><label for="pPhone">Phone (shown to farmers in replies)</label><input type="tel" id="pPhone" maxlength="30" /></div>
-        <div class="field"><label for="pOrg">Organisation</label><input type="text" id="pOrg" maxlength="120" /></div>
-        <div class="field"><label for="pTitle">Title</label><input type="text" id="pTitle" maxlength="80" placeholder="e.g. Sector agronomist" /></div>
-        <div class="field"><label for="pDistrict">Home district</label><input type="text" id="pDistrict" list="districts" maxlength="60" /></div>
-        <div class="field"><label for="pSector">Sector</label><input type="text" id="pSector" maxlength="60" /></div>
+        <div class="field"><label for="pName" data-i18n="st_fullName">Full name</label><input type="text" id="pName" maxlength="120" /></div>
+        <div class="field"><label for="pPhone" data-i18n="st_phoneShown">Phone (shown to farmers in replies)</label><input type="tel" id="pPhone" maxlength="30" /></div>
+        <div class="field"><label for="pOrg" data-i18n="st_org">Organisation</label><input type="text" id="pOrg" maxlength="120" /></div>
+        <div class="field"><label for="pTitle" data-i18n="st_title">Title</label><input type="text" id="pTitle" maxlength="80" placeholder="e.g. Sector agronomist" data-i18n-placeholder="st_titlePh" /></div>
+        <div class="field"><label for="pDistrict" data-i18n="st_homeDistrict">Home district</label><input type="text" id="pDistrict" list="districts" maxlength="60" /></div>
+        <div class="field"><label for="pSector" data-i18n="st_sector">Sector</label><input type="text" id="pSector" maxlength="60" /></div>
       </div>
-      <div class="field"><label for="pCoverage">Districts I cover (comma separated; empty = all districts)</label><input type="text" id="pCoverage" placeholder="Musanze, Burera" /></div>
-      <label class="check"><input type="checkbox" id="pEmails" /> <span>Email me about new cases, replies and outbreak alerts</span></label>
-      <div class="actions"><button type="submit" id="pSave">Save</button></div>
+      <div class="field"><label for="pCoverage" data-i18n="st_coverage">Districts I cover (comma separated; empty = all districts)</label><input type="text" id="pCoverage" placeholder="Musanze, Burera" /></div>
+      <label class="check"><input type="checkbox" id="pEmails" /> <span data-i18n="st_emailsMe">Email me about new cases, replies and outbreak alerts</span></label>
+      <div class="actions"><button type="submit" id="pSave" data-i18n="st_save">Save</button></div>
     </form>
-    <h2 class="sub">Change password</h2>
+    <h2 class="sub" data-i18n="st_changePassword">Change password</h2>
     <form id="pwForm" novalidate>
       <div class="grid2">
-        <div class="field"><label for="pwCur">Current password</label><input type="password" id="pwCur" autocomplete="current-password" /></div>
-        <div class="field"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password" /></div>
+        <div class="field"><label for="pwCur" data-i18n="st_currentPassword">Current password</label><input type="password" id="pwCur" autocomplete="current-password" /></div>
+        <div class="field"><label for="pwNew" data-i18n="st_newPassword">New password</label><input type="password" id="pwNew" autocomplete="new-password" /></div>
       </div>
-      <div class="actions"><button type="submit" class="secondary" id="pwBtn">Change password</button></div>
+      <div class="actions"><button type="submit" class="secondary" id="pwBtn" data-i18n="st_changePassword">Change password</button></div>
     </form>
   </div>
   <datalist id="districts"></datalist>
 </div>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script defer src="js/i18n.js?v=20"></script>
-<script defer src="js/offline.js?v=20"></script>
-<script defer src="js/pin.js?v=20"></script>
-<script defer src="js/ui.js?v=20"></script>
-<script defer src="js/motion.js?v=20"></script>
-<script defer src="js/districts.js?v=20"></script>
-<script defer src="js/threads.js?v=20"></script>
-<script defer src="js/staff.js?v=20"></script>
-<script defer src="js/advisor.js?v=20"></script>
-<script defer src="js/assistant.js?v=20"></script>
-<script defer src="js/command.js?v=20"></script>
+<script defer src="js/i18n.js?v=21"></script>
+<script defer src="js/offline.js?v=21"></script>
+<script defer src="js/pin.js?v=21"></script>
+<script defer src="js/ui.js?v=21"></script>
+<script defer src="js/motion.js?v=21"></script>
+<script defer src="js/districts.js?v=21"></script>
+<script defer src="js/threads.js?v=21"></script>
+<script defer src="js/staff.js?v=21"></script>
+<script defer src="js/advisor.js?v=21"></script>
+<script defer src="js/assistant.js?v=21"></script>
+<script defer src="js/command.js?v=21"></script>
 </body>
 </html>
