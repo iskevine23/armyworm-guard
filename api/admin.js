@@ -4,7 +4,7 @@
 //   PUT  settings
 //   DELETE user&id=
 import { api, HttpError, str, email as emailField, oneOf, id as idField, paging } from "../lib/http.js";
-import { one, many, query, tx, dbConfigured, describeConnection, dbFailure } from "../lib/db.js";
+import { one, many, query, tx, dbConfigured, describeConnection, dbFailure, accessRules } from "../lib/db.js";
 import { getUser, hashPassword, randomToken, USER_COLUMNS, publicUser } from "../lib/auth.js";
 import { getSettings, updateSettings, logActivity } from "../lib/system.js";
 import { firmsConfigured, lastFetchAt } from "../lib/firms.js";
@@ -100,10 +100,17 @@ export default api(
         try {
           satellite = { configured: firmsConfigured(), lastFetch: await lastFetchAt() };
         } catch { /* no table yet, or the database is unhappy: the rest of health still answers */ }
+        // Same honesty as the satellites: report what the database actually says, not what the
+        // migration was supposed to have done.
+        let accessRulesReport = null;
+        try {
+          accessRulesReport = await accessRules();
+        } catch { /* the rest of health still answers */ }
         const cfg = emailConfig();
         return {
           ...base,
           satellite: satellite,
+          accessRules: accessRulesReport,
           dbTarget: describeConnection(),
           dbError: db ? null : { code: failure.code, message: failure.client },
           dbHelp: db ? null : failure.help,

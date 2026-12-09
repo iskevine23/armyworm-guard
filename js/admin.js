@@ -30,7 +30,15 @@ async function renderOverview() {
     item(!!hl.appUrl, 'APP_URL', hl.appUrl || '', t('ad_appUrlOff')),
     item(!!(hl.satellite && hl.satellite.configured), t('st_sat'),
       t('st_satHealthOn', { ago: hl.satellite && hl.satellite.lastFetch ? fmtAgo(hl.satellite.lastFetch) : t('st_never') }),
-      t('st_satHealthOff')));
+      t('st_satHealthOff')),
+    // What the database says, not what a migration was supposed to have done: every table must
+    // refuse the public REST API. One list is ours and open (fix it), the other is not ours at all.
+    item(!(hl.accessRules && hl.accessRules.off && hl.accessRules.off.length), t('ad_access'),
+      t('ad_accessOk', { n: hl.accessRules ? hl.accessRules.protected : 0, total: hl.accessRules ? hl.accessRules.total : 0 }) +
+        (hl.accessRules && hl.accessRules.foreign && hl.accessRules.foreign.length
+          ? ' · ' + t('ad_accessForeign', { tables: hl.accessRules.foreign.join(', ') })
+          : ''),
+      t('ad_accessOff', { tables: ((hl.accessRules && hl.accessRules.off) || []).join(', ') || t('ad_unknown') })));
 
   const users = st.users;
   const openReq = sumBy(st.requests, ['status', 'open']) + sumBy(st.requests, ['status', 'in_progress']) + sumBy(st.requests, ['status', 'awaiting_farmer']);

@@ -160,6 +160,43 @@ Behaviour that follows from it:
   `nutrient_confidence`
 - adding a nutrient is a data change: one entry in `lib/nutrients.js`
 
+## Row Level Security: the public REST API sees nothing (`db/migrations.js` v7)
+
+On a Supabase project, every table in the `public` schema is published at
+`https://<ref>.supabase.co/rest/v1/<table>` to anyone holding the **anon key** — a key by design
+shipped to browsers. Supabase's own linter flags this as an ERROR for every table without Row Level
+Security, and it was on for none of ours: `scans`, `farmer_profiles`, `assistance_requests`,
+`outbreak_alerts`, `password_resets`, `email_log`, `settings`… all readable.
+
+**Why the app was never actually broken by it, and why the fix is free:** the server talks to
+Postgres directly through `DATABASE_URL` (`pg`), as the table owner — it never goes through
+PostgREST and never uses the anon key. So RLS can be switched on with **no policy for the public
+roles at all**, and the app keeps working. Migration 7 does exactly that:
+
+- `ENABLE ROW LEVEL SECURITY` on the 19 tables this app creates.
+- One policy, `umurima_server`, `FOR ALL TO current_user` — the server's own role keeps its access
+  even if it were later moved to a role that does not own the tables. **No policy exists for
+  `anon` or `authenticated`, so they match nothing.**
+- `REVOKE ALL` from `anon` and `authenticated` on those tables, so a future change of defaults
+  cannot quietly re-open the door.
+- **Not** `FORCE ROW LEVEL SECURITY`: that applies policies to the owner too and would lock the
+  server out of its own data.
+
+**Verified, not assumed.** The e2e suite creates a throwaway role, grants it `SELECT/INSERT/UPDATE/
+DELETE ON ALL TABLES` — everything PostgREST could have — switches into it (`SET LOCAL ROLE`) and
+asserts `scans`, `users` and `assistance_requests` return **0 rows**, that an `INSERT` fails with
+`42501`, and that the app's own connection still reads everything. Migration 7 is also re-runnable:
+it is written as a `DO` block that skips what it cannot reach and warns, and
+`GET /api/admin?action=health` → `accessRules` reports what the database says right now
+(*on · 19/19 tables refuse the public REST API*). If a later table is added without RLS, that line
+turns red instead of the hole going unnoticed.
+
+**What this does not (and cannot) cover.** The `service_role` key and the `postgres` password
+bypass RLS entirely — never ship either to a browser or a phone. `public.spatial_ref_sys` is owned
+by the PostGIS extension's role, so the app cannot alter it; it holds the EPSG coordinate-system
+catalogue, not anyone's records, and the health line lists it as *another role owns them* rather
+than pretending it is protected.
+
 ## The same screens in Kinyarwanda (`js/advisor.js`, `js/admin.js`, `js/staff.js`)
 
 Advisors and administrators used to get English only. They now get the selector in the header, the
@@ -541,7 +578,7 @@ lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route polic
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin, build-brain (the offline bundle)
-tests/e2e.mjs         89 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         92 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).

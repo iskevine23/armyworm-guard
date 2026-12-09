@@ -1274,6 +1274,61 @@ try {
     assert.ok(e.emails.length >= 1 && e.emails[0].error);
   });
 
+  console.log("The database refuses the public REST API");
+  await step("every table the app creates has row level security switched on", async () => {
+    const { rows } = await pool.query(
+      `SELECT c.relname AS name, c.relrowsecurity AS rls
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind = 'r'`
+    );
+    const open = rows.filter((r) => !r.rls).map((r) => r.name);
+    assert.deepEqual(open, [], "no table is left readable by whoever holds the anon key: " + open.join(", "));
+    // and every table the schema declares is in there, so a new one cannot slip through unnoticed
+    const { readFile } = await import("node:fs/promises");
+    const sql = await readFile(path.join(root, "db", "schema.sql"), "utf8");
+    const declared = [...sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map((m) => m[1]);
+    assert.ok(declared.length >= 17, "the schema declares its tables (" + declared.length + ")");
+    const names = new Set(rows.map((r) => r.name));
+    for (const t of declared) assert.ok(names.has(t), t + " exists in the database");
+    const v = await pool.query("SELECT version FROM schema_meta WHERE id = 1");
+    assert.ok(Number(v.rows[0].version) >= 7, "migration 7 ran (version " + v.rows[0].version + ")");
+  });
+  await step("a role that is not the server's own sees nothing, and cannot write", async () => {
+    const c = await pool.connect();
+    const role = "rest_visitor_" + Date.now();
+    try {
+      await c.query("BEGIN");
+      await c.query(`CREATE ROLE ${role} NOLOGIN`);
+      await c.query("GRANT USAGE ON SCHEMA public TO " + role);
+      await c.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role}`);
+      // exactly what PostgREST does: act as a role that is not the server's
+      await c.query(`SET LOCAL ROLE ${role}`);
+      const scans = await c.query("SELECT count(*)::int AS n FROM scans");
+      const users = await c.query("SELECT count(*)::int AS n FROM users");
+      const reqs = await c.query("SELECT count(*)::int AS n FROM assistance_requests");
+      assert.equal(scans.rows[0].n, 0, "scans are invisible to the public REST API");
+      assert.equal(users.rows[0].n, 0, "so are user records");
+      assert.equal(reqs.rows[0].n, 0, "and help requests");
+      await assert.rejects(
+        () => c.query("INSERT INTO scans (user_id, created_at) VALUES (NULL, now())"),
+        (err) => err.code === "42501",
+        "and writing is refused by the policy, not merely ignored"
+      );
+    } finally {
+      await c.query("ROLLBACK").catch(() => {});
+      c.release();
+    }
+    // the server itself still reads everything, which is the whole point of the policy
+    const mine = await pool.query("SELECT count(*)::int AS n FROM scans");
+    assert.ok(mine.rows[0].n > 0, "the app's own connection is unaffected");
+  });
+  await step("the admin health panel reports the same thing", async () => {
+    const hl = expect(await admin.get("/api/admin?action=health"), 200);
+    assert.ok(hl.accessRules, "health carries the database's access rules");
+    assert.equal(hl.accessRules.off.length, 0, "nothing of ours is open");
+    assert.ok(hl.accessRules.protected >= 17, "tables protected: " + hl.accessRules.protected);
+  });
+
   console.log(`\nAll ${passed} checks passed. ${inbox.length} real emails were delivered over SMTP.`);
 } catch (err) {
   console.error("\nServer log (tail):\n" + serverLog.split("\n").slice(-40).join("\n"));
