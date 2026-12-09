@@ -1,5 +1,13 @@
-/* Administrator dashboard. The server checks role = admin on every call; this page only displays. */
-lang = 'en';
+/* Administrator dashboard. The server checks role = admin on every call; this page only displays.
+   The frame speaks the language chosen in the header. The records themselves — names, farms,
+   the words farmers and advisors typed — are shown exactly as they were sent. */
+let currentTab = null, currentId = null;
+
+function applyAdminLang() {
+  applyI18n();
+  document.title = t('ad_docAdmin');
+  if (currentTab) onTab(currentTab, currentId);
+}
 const ROLE_LABEL = { farmer: 'Farmer', advisor: 'Advisor', admin: 'Administrator' };
 
 /* ---------------- overview ---------------- */
@@ -12,32 +20,32 @@ async function renderOverview() {
   const item = (ok, name, okText, badText, title) =>
     h('div.health-item.' + (ok ? 'ok' : 'bad'), title ? { title } : null, h('span.dotc'), h('strong', name), h('span', ok ? okText : badText));
   health.append(
-    item(hl.database, 'Database',
+    item(hl.database, t('ad_database'),
       'connected' + (hl.dbTarget ? ` · ${hl.dbTarget.host || '?'} / ${hl.dbTarget.user || '?'} / ${hl.dbTarget.database || '?'}` : ''),
       hl.dbError ? `not reachable (${hl.dbError.code || 'error'}) — ${hl.dbError.message}` : 'not reachable — check DATABASE_URL',
       hl.dbHelp || ''),
-    item(hl.email, 'Email', (hl.emailProvider || '') + (hl.emailFrom ? ' · from ' + hl.emailFrom : ''), 'not configured — set SMTP_* or GMAIL_* variables'),
-    item(hl.assistant, 'Assistant', 'ready · runs in the app, no API key', 'unavailable'),
-    item(hl.vision, 'Photo analysis', 'configured · ' + (hl.visionProvider === 'gemini' ? 'Google Gemini' : hl.visionProvider || 'unknown provider'), 'not configured — set VISION_API_KEY (or GEMINI_API_KEY)'),
-    item(!!hl.appUrl, 'APP_URL', hl.appUrl || '', 'not set — email links use the request address'),
-    item(!!(hl.satellite && hl.satellite.configured), 'Satellite hotspots',
-      'on · last look ' + (hl.satellite && hl.satellite.lastFetch ? fmtAgo(hl.satellite.lastFetch) : 'never'),
-      'off — set FIRMS_MAP_KEY (optional)'));
+    item(hl.email, t('ad_email'), (hl.emailProvider || '') + (hl.emailFrom ? ' · from ' + hl.emailFrom : ''), 'not configured — set SMTP_* or GMAIL_* variables'),
+    item(hl.assistant, t('ad_assistant'), t('ad_assistantOk'), t('ad_unavailable')),
+    item(hl.vision, t('ad_vision'), t('ad_visionOk', { provider: hl.visionProvider === 'gemini' ? 'Google Gemini' : hl.visionProvider || '?' }), t('ad_visionOff')),
+    item(!!hl.appUrl, 'APP_URL', hl.appUrl || '', t('ad_appUrlOff')),
+    item(!!(hl.satellite && hl.satellite.configured), t('st_sat'),
+      t('st_satHealthOn', { ago: hl.satellite && hl.satellite.lastFetch ? fmtAgo(hl.satellite.lastFetch) : t('st_never') }),
+      t('st_satHealthOff')));
 
   const users = st.users;
   const openReq = sumBy(st.requests, ['status', 'open']) + sumBy(st.requests, ['status', 'in_progress']) + sumBy(st.requests, ['status', 'awaiting_farmer']);
   const openAlerts = sumBy(st.alerts, ['status', 'suspected']) + sumBy(st.alerts, ['status', 'investigating']) + sumBy(st.alerts, ['status', 'confirmed']);
   clear(byId('adminStats')).append(
-    statTile(sumBy(users, ['role', 'farmer']), 'Farmers', '#users'),
-    statTile(sumBy(users, ['role', 'advisor']), 'Advisors', '#users'),
-    statTile(st.scans.total, 'Scans saved', '#scans'),
-    statTile(st.scans.week, 'Scans this week', '#scans'),
-    statTile(st.scans.pest, 'Scans with damage', '#scans'),
-    statTile(openReq, 'Open help requests', '#requests'),
-    statTile(openAlerts, 'Open outbreak alerts', '#outbreaks'),
-    statTile(st.avgFirstResponseHours == null ? '—' : st.avgFirstResponseHours + ' h', 'Avg. first advisor reply (90 d)'),
-    statTile(sumBy(st.emails, ['status', 'sent']), 'Emails sent (30 d)', '#emails'),
-    statTile(sumBy(st.emails, ['status', 'failed']), 'Emails failed (30 d)', '#emails'));
+    statTile(sumBy(users, ['role', 'farmer']), t('ad_farmers'), '#users'),
+    statTile(sumBy(users, ['role', 'advisor']), t('ad_advisors'), '#users'),
+    statTile(st.scans.total, t('ad_scansSaved'), '#scans'),
+    statTile(st.scans.week, t('ad_scansWeek'), '#scans'),
+    statTile(st.scans.pest, t('ad_scansDamage'), '#scans'),
+    statTile(openReq, t('ad_openRequests'), '#requests'),
+    statTile(openAlerts, t('ad_openAlerts'), '#outbreaks'),
+    statTile(st.avgFirstResponseHours == null ? '—' : st.avgFirstResponseHours + ' h', t('ad_avgReply')),
+    statTile(sumBy(st.emails, ['status', 'sent']), t('ad_emailsSent'), '#emails'),
+    statTile(sumBy(st.emails, ['status', 'failed']), t('ad_emailsFailed'), '#emails'));
 
   // 30-day bar chart (inline SVG)
   const chart = clear(byId('chart'));
@@ -168,7 +176,7 @@ function editUser(u) {
   };
   del.onclick = async () => {
     if (!(await confirmBox('Delete ' + u.fullName + '?', 'This permanently deletes the account and all of its scans, requests and notifications. Suspend instead if you may need the records.', 'Delete permanently'))) return;
-    try { await API.del('/api/admin?action=user&id=' + u.id); m.close(); toast('Deleted', 'ok'); renderUsers(); }
+    try { await API.del('/api/admin?action=user&id=' + u.id); m.close(); toast(t('ad_deleted'), 'ok'); renderUsers(); }
     catch (e) { msg.textContent = e.message; msg.className = 'form-msg bad'; }
   };
 }
@@ -206,7 +214,7 @@ byId('setForm').addEventListener('submit', async (e) => {
     registration: { farmers_open: byId('sReg').checked },
     requests: { auto_assign: byId('sAssign').checked },
   }));
-  toast('Settings saved. New scans use them immediately.', 'ok');
+  toast(t('ad_settingsSaved'), 'ok');
   renderSettings();
 });
 
@@ -219,7 +227,7 @@ async function renderEmails() {
     const retry = m.status === 'sent' ? null : h('button.btn.secondary.small', { type: 'button' }, 'Retry');
     if (retry) retry.onclick = async () => {
       const r = await busy(retry, () => API.post('/api/admin?action=email-retry&id=' + m.id));
-      toast(r.result.status === 'sent' ? 'Sent' : 'Failed: ' + (r.result.error || ''), r.result.status === 'sent' ? 'ok' : 'bad');
+      toast(r.result.status === 'sent' ? t('ad_sent') : t('ad_failed') + ': ' + (r.result.error || ''), r.result.status === 'sent' ? 'ok' : 'bad');
       renderEmails();
     };
     return h('tr',
@@ -293,6 +301,7 @@ function renderReports() {
 /* ---------------- tabs ---------------- */
 
 async function onTab(name, id) {
+  currentTab = name; currentId = id;
   try {
     if (name === 'overview') await renderOverview();
     else if (name === 'users') await renderUsers();
@@ -312,6 +321,8 @@ async function onTab(name, id) {
   ME = s.user;
   renderAccountBar(byId('accountBar'));
   fillDistricts();
+  setupLangSelect(byId('langSelect'), applyAdminLang);
+  applyAdminLang();
   setupTabs(['overview', 'users', 'scans', 'requests', 'outbreaks', 'settings', 'emails', 'activity', 'reports'], onTab);
   setInterval(() => refreshBell(document.querySelector('.bell')), 60000);
 })();

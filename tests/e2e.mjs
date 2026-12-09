@@ -1050,7 +1050,7 @@ try {
     const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
     assert.match(await read("advisor.html"), /id="satelliteBox"/, "the advisor page has a place for the card");
     assert.match(await read("js/advisor.js"), /async function renderSatellite/, "and draws it with the outbreak tab");
-    assert.match(await read("js/admin.js"), /Satellite hotspots/, "the admin health panel names it");
+    assert.match(await read("js/admin.js"), /t\('st_sat'\)/, "the admin health panel names it (in the reader's language)");
     assert.match(await read(".env.example"), /FIRMS_MAP_KEY=/, "the variable is documented where variables are documented");
     process.env.FIRMS_MAP_KEY = saved;
     const rows = await pool.query("SELECT count(*)::int AS n FROM satellite_hotspots");
@@ -1074,6 +1074,75 @@ try {
       "-1.5,29.6,2026-11-12,0812,h",
     ].join("\n"));
     assert.ok(order[0].at > order[1].at, "newest first");
+  });
+
+  console.log("The staff screens speak Kinyarwanda too");
+  await step("every label on the advisor and admin pages exists in both languages", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    const src = await read("js/i18n.js");
+    const grab = (which) => {
+      const start = src.indexOf(`const I18N = {`);
+      const langs = src.slice(start);
+      const at = langs.indexOf(which === "en" ? "  en: {" : "  rw: {");
+      const from = langs.indexOf("{", at) + 1;
+      const to = langs.indexOf("\n  },", from);
+      const body = langs.slice(from, to);
+      const keys = new Set();
+      for (const m of body.matchAll(/^\s*"([A-Za-z0-9_]+)"\s*:/gm)) keys.add(m[1]);
+      return keys;
+    };
+    const en = grab("en"), rw = grab("rw");
+    assert.ok(en.size > 400, "the dictionary is loaded (" + en.size + " English keys)");
+    const newKeys = [...en].filter((k) => /^(st|ad)_/.test(k));
+    assert.ok(newKeys.length >= 120, "the staff screens have their own vocabulary (" + newKeys.length + " keys)");
+    for (const k of newKeys) assert.ok(rw.has(k), k + " is translated");
+    for (const page of ["advisor.html", "admin.html", "farmer.html", "index.html", "login.html"]) {
+      const html = await read(page);
+      const used = new Set();
+      for (const m of html.matchAll(/data-i18n(?:-placeholder|-title|-aria)?="([A-Za-z0-9_]+)"/g)) used.add(m[1]);
+      for (const k of used) {
+        assert.ok(en.has(k), page + " uses " + k + ", which English has");
+        assert.ok(rw.has(k), page + " uses " + k + ", which Kinyarwanda has");
+      }
+    }
+    // every t('...') the staff scripts ask for exists too
+    for (const file of ["js/advisor.js", "js/admin.js", "js/staff.js"]) {
+      const js = await read(file);
+      const used = new Set();
+      for (const m of js.matchAll(/\bt\('([A-Za-z0-9_]+)'/g)) used.add(m[1]);
+      for (const k of used) {
+        // a key can be built at call time (t('st_conf' + level)); then every completion must exist
+        if (!en.has(k)) {
+          const variants = [...en].filter((x) => x.startsWith(k));
+          assert.ok(variants.length, file + " asks for " + k + ", which English has");
+          for (const v of variants) assert.ok(rw.has(v), file + " asks for " + v + " in both languages");
+          continue;
+        }
+        assert.ok(rw.has(k), file + " asks for " + k + " in both languages");
+      }
+    }
+  });
+  await step("the language can be switched on those screens, and is remembered", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    for (const page of ["advisor.html", "admin.html"]) {
+      const html = await read(page);
+      assert.match(html, /id="langSelect"/, page + " has the selector in its header");
+      assert.match(html, /<option value="rw">Kinyarwanda<\/option>/, page + " offers Kinyarwanda");
+    }
+    const ui = await read("js/ui.js");
+    assert.match(ui, /function applyI18n\(/, "one function fills the whole page");
+    assert.match(ui, /function setupLangSelect\(/, "and one wires the selector");
+    assert.match(ui, /localStorage\.setItem\('lang', lang\)/, "the choice is kept on the phone");
+    assert.match(ui, /data-i18n-placeholder/, "placeholders are translated, not just labels");
+    assert.match(ui, /data-i18n-aria/, "and what a screen reader announces");
+    for (const file of ["js/advisor.js", "js/admin.js"]) {
+      const js = await read(file);
+      assert.ok(!/^lang = 'en';$/m.test(js), file + " no longer forces English");
+      assert.match(js, /setupLangSelect\(/, file + " wires the selector");
+      assert.match(js, /applyI18n\(\)/, file + " repaints when the language changes");
+    }
   });
 
   console.log("A homepage that reacts");

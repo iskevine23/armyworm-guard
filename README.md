@@ -160,6 +160,28 @@ Behaviour that follows from it:
   `nutrient_confidence`
 - adding a nutrient is a data change: one entry in `lib/nutrients.js`
 
+## The same screens in Kinyarwanda (`js/advisor.js`, `js/admin.js`, `js/staff.js`)
+
+Advisors and administrators used to get English only. They now get the selector in the header, the
+same one the farmer dashboard has, and it is remembered on the phone *and* on the account
+(`preferredLang`), so a Kinyarwanda-speaking advisor does not have to choose twice.
+
+- **One dictionary, checked by the tests.** The e2e suite reads `js/i18n.js`, takes every key
+  beginning `st_` or `ad_` (163 of them), asserts each exists in both languages, and then goes
+  further: every `data-i18n*` attribute in all five pages and every `t('…')` call in the three
+  staff scripts must be a key that exists — in English *and* Kinyarwanda. A missing translation
+  fails the build, it does not fall back silently on the screen.
+- **What a translator should look at.** The vocabulary matches what farmers already see:  *indwara
+  n'ibyonnyi*, *amasuzuma*, *ibibazo by'abahinzi*, *ibyonnyi bikekwa / byemejwe*, *umujyanama*,
+  *umuyobozi*. The outbreak statuses (`Suspected`, `Investigating`, `Confirmed`, `Resolved`,
+  `False alarm`), the filter pills, the case list headers and the confirm/investigate buttons are
+  all in the dictionary, so an advisor can work a case end to end in Kinyarwanda.
+- **Records are not translated.** A farmer's name, a sector, the words they typed in a help request
+  and an advisor's reply are shown exactly as they were written — that is data, not interface.
+- **Still English, deliberately:** the conversation view (`js/threads.js`), the tables inside
+  `js/admin.js` (users, email log, activity), and the CSV files themselves. Those are the next
+  pass; the README will shrink this list rather than pretend it is empty.
+
 ## Satellites see heat, not caterpillars (`lib/firms.js`)
 
 Advisors get one more signal beside the outbreak alerts: **NASA FIRMS hotspots** — heat anomalies
@@ -519,7 +541,7 @@ lib/demo.js           DEMO_MODE: personas, self-seeding sample data, route polic
 db/schema.sql         all tables (created automatically on first request, or `npm run migrate`)
 db/migrations.js      incremental migrations for databases that already exist (append only)
 scripts/              dev server, migrate, create-admin, build-brain (the offline bundle)
-tests/e2e.mjs         87 end-to-end checks against real Postgres + a real SMTP server
+tests/e2e.mjs         89 end-to-end checks against real Postgres + a real SMTP server
 ```
 
 Vercel's Hobby plan allows 12 functions; this uses 12 (api/demo.js included).
@@ -644,7 +666,8 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/armyworm_test npm test
   open, the saved copy can still be read. It is there for the everyday case, and it wipes itself
   after five wrong tries.
 - New Kinyarwanda text was written quickly. Ask a Kinyarwanda speaker and an agronomist to review
-  `js/i18n.js`. Advisor and admin screens are English only.
+  `js/i18n.js`. The advisor and administrator screens now follow the same dictionary (see below);
+  what is still English there is listed at the end of that section.
 - Photos go to whichever vision provider is configured — Gemini while only `GEMINI_API_KEY` is set,
   otherwise the `VISION_*` provider; read that provider's terms before real farmers use it. Chat text
   goes nowhere: `lib/brain.js` answers in the app.
