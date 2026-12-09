@@ -4,8 +4,8 @@
 
 /* ---------------- API ---------------- */
 
-async function apiCall(method, url, body) {
-  const opts = { method, headers: {}, credentials: 'same-origin' };
+async function apiCall(method, url, body, headers) {
+  const opts = { method, headers: { ...(headers || {}) }, credentials: 'same-origin' };
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
@@ -39,7 +39,7 @@ async function apiCall(method, url, body) {
 }
 const API = {
   get: (u) => apiCall('GET', u),
-  post: (u, b) => apiCall('POST', u, b || {}),
+  post: (u, b, h) => apiCall('POST', u, b || {}, h),
   put: (u, b) => apiCall('PUT', u, b || {}),
   del: (u) => apiCall('DELETE', u),
 };

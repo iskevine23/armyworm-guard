@@ -69,6 +69,22 @@ export const MIGRATIONS = [
       CREATE INDEX IF NOT EXISTS scans_nutrient_idx ON scans (nutrient) WHERE nutrient IS NOT NULL;
     `,
   },
+  {
+    version: 5,
+    what: "idempotency keys, so a write retried from a phone with a bad signal happens once",
+    sql: `
+      CREATE TABLE IF NOT EXISTS idempotency (
+        user_id BIGINT NOT NULL,
+        key TEXT NOT NULL,
+        method TEXT,
+        path TEXT,
+        response JSONB,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, key)
+      );
+      CREATE INDEX IF NOT EXISTS idempotency_created_idx ON idempotency (created_at);
+    `,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.reduce((n, m) => Math.max(n, m.version), 1);
