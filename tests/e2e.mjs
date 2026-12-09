@@ -929,6 +929,65 @@ try {
     assert.match(await read("sw.js"), /'js\/pin\.js\?v=\d+'/, "and the shell carries it");
   });
 
+  console.log("Writes that wait");
+  await step("a write retried from a phone with a bad signal happens exactly once", async () => {
+    const key = "test-key-" + Date.now();
+    const h = { "Idempotency-Key": key };
+    const body = { image: img("healthy"), locSource: "gps", lat: -1.9, lng: 30.06 };
+    const r1 = await f1.call("POST", "/api/scans", body, h);
+    const first = expect(r1, 200);
+    const r2 = await f1.call("POST", "/api/scans", body, h);
+    const again = expect(r2, 200);
+    assert.equal(again.scan.id, first.scan.id, "the retry gets the first answer back");
+    assert.equal(r2.headers.get("idempotent-replay"), "1", "and says so");
+    const list = expect(await f1.get("/api/scans?action=list&limit=50"), 200);
+    assert.equal(list.scans.filter((x) => x.id === first.scan.id).length, 1, "one scan, not two");
+    const reused = await f1.call("POST", "/api/requests?action=create", { subject: "Queued " + key, message: "Written with no signal." }, h);
+    assert.equal(reused.status, 422, "the scan's key cannot create a request: one key, one call");
+    const qkey = "req-key-" + Date.now();
+    const qh = { "Idempotency-Key": qkey };
+    const qbody = { subject: "Queued " + key, message: "Written with no signal." };
+    const fresh = expect(await f1.call("POST", "/api/requests?action=create", qbody, qh), 201);
+    const dup = expect(await f1.call("POST", "/api/requests?action=create", qbody, qh), 201);
+    assert.equal(dup.request.id, fresh.request.id, "the retry is the same request");
+    const reqs = expect(await f1.get("/api/requests?action=list"), 200);
+    assert.equal(reqs.requests.filter((r) => r.subject === "Queued " + key).length, 1, "one request, not two");
+  });
+  await step("a key is per farmer, and a refused write is not remembered", async () => {
+    const key = "shared-key-" + Date.now();
+    const a = expect(await f1.call("POST", "/api/requests?action=create", { subject: "Mine " + key, message: "written with no signal, one" }, { "Idempotency-Key": key }), 201);
+    const b = await admin.call("POST", "/api/requests?action=create", { subject: "Theirs " + key, message: "written with no signal, two" }, { "Idempotency-Key": key });
+    assert.equal(b.status, 403, "an admin cannot post a farmer's request");
+    const again = expect(await f1.call("POST", "/api/requests?action=create", { subject: "Mine again " + key, message: "written with no signal, three" }, { "Idempotency-Key": key }), 201);
+    assert.equal(again.request.id, a.request.id, "the farmer's own key still replays");
+    const bad = await f1.call("POST", "/api/scans", { image: "not-an-image" }, { "Idempotency-Key": "bad-" + key });
+    assert.ok(bad.status >= 400, "a failed write is refused");
+    const good = expect(await f1.call("POST", "/api/scans", { image: img("healthy"), locSource: "gps", lat: -1.9, lng: 30.06 }, { "Idempotency-Key": "bad-" + key }), 200);
+    assert.ok(good.scan.id, "and the same key can still be used for a write that works");
+  });
+
+  await step("a photo taken with no signal waits on the phone instead of failing", async () => {
+    const fs = await import("node:fs/promises");
+    const read = (f) => fs.readFile(new URL("../" + f, import.meta.url), "utf8");
+    const outbox = await read("js/outbox.js");
+    assert.match(outbox, /const MAX_ITEMS = 6/, "the queue has a ceiling a cheap phone can hold");
+    assert.match(outbox, /'Idempotency-Key': item\.id/, "each write carries the key the server remembers");
+    assert.match(outbox, /if \(!status\) break;/, "no signal leaves the queue exactly as it was");
+    assert.match(outbox, /RETRY_LATER\.has\(status\)/, "a busy server is asked again, not thrown away");
+    const farmer = await read("js/farmer.js");
+    assert.match(farmer, /queueScan\(body, err\)/, "the scan keeps the photo when the phone cannot send it");
+    assert.match(farmer, /url: '\/api\/requests\?action=create'/, "so does a help request");
+    assert.match(farmer, /function renderQueueNote\(/, "the overview says how many are waiting");
+    const html = await read("farmer.html");
+    assert.match(html, /id="queueNote"/, "and has somewhere to say it");
+    const i18n = await read("js/i18n.js");
+    for (const key of ["scanQueued", "queueOne", "queueMany", "queueWhen", "reqQueued", "outSent"]) {
+      assert.equal((i18n.match(new RegExp('"' + key + '"', "g")) || []).length, 2, key + " exists in both languages");
+    }
+    assert.match(await read("sw.js"), /'js\/outbox\.js\?v=\d+'/, "the queue is part of the shell");
+    assert.match(await read("db/migrations.js"), /CREATE TABLE IF NOT EXISTS idempotency/, "the server has somewhere to remember keys");
+  });
+
   console.log("A homepage that reacts");
   await step("the demo scan and the command palette are wired up and translated", async () => {
     const fs = await import("node:fs/promises");

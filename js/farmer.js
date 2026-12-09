@@ -135,17 +135,53 @@ scannerHandle = initScanner({
   onClear: resetResult,
   onScan: async (photo) => {
     resetResult();
+    const body = { ...photo, lang };
     try {
       const loc = await getLocation();
-      const d = await API.post('/api/scans', { ...photo, lang, lat: loc.lat, lng: loc.lng, locSource: loc.source });
+      Object.assign(body, { lat: loc.lat, lng: loc.lng, locSource: loc.source });
+      const d = await API.post('/api/scans', body);
       renderFull(d.scan, d.spread, d.outbreak);
       refreshScansCache();
     } catch (err) {
+      // no signal at all: keep the photo on the phone and send it when there is one
+      if (!err.status && typeof Outbox !== 'undefined' && queueScan(body, err)) return;
       // 503 means this installation has no photo service configured: fall back to the self-check
       showResultError(err.status === 503 ? t('scanUnavailable') : err.message);
     }
   },
 });
+
+/* ---------------- writes that wait (js/outbox.js) ---------------- */
+
+// a photo scanned with no signal: held on the phone, sent by itself later, counted once because
+// the server remembers the key it was given
+function queueScan(body, err) {
+  try {
+    Outbox.add({ url: '/api/scans', body, kind: 'scan', title: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+    showResultError(t('scanQueued'));
+    toast(t('scanQueuedShort'), 'ok');
+    renderQueueNote();
+    return true;
+  } catch (e) {
+    showResultError(e.code === 'tooBig' || e.code === 'full' ? t('queueFull') : (err.message || t('offlineWrite')));
+    return false;
+  }
+}
+
+// the honest little card on the overview: how many things are waiting, and nothing else
+function renderQueueNote() {
+  const box = document.getElementById('queueNote');
+  if (!box || typeof Outbox === 'undefined') return;
+  const items = Outbox.list();
+  box.textContent = '';
+  box.hidden = !items.length;
+  if (!items.length) return;
+  const refused = items.filter((i) => i.error).length;
+  box.appendChild(h('strong', items.length === 1 ? t('queueOne') : t('queueMany', { n: items.length })));
+  box.appendChild(h('div.muted', items.map((i) => (i.kind === 'scan' ? t('queueScan') : t('queueRequest')) + ' · ' + i.title).join(' · ')));
+  if (refused) box.appendChild(h('div.muted', t('queueRefused', { n: refused })));
+  box.appendChild(h('div.muted', t('queueWhen')));
+}
 
 async function claimPending() {
   const p = pendingScanGet();
@@ -311,7 +347,22 @@ async function openNewRequest(scanId) {
       m.close();
       toast(t('reqSent'), 'ok');
       location.hash = 'requests-' + d.request.id;
-    } catch (e) { err.textContent = e.message; err.className = 'form-msg bad'; }
+    } catch (e) {
+      if (!e.status && typeof Outbox !== 'undefined') {
+        try {
+          Outbox.add({
+            url: '/api/requests?action=create',
+            body: { subject: subject.value, message: message.value, scanId: scanSel.value || undefined, priority: prio.value },
+            kind: 'request', title: subject.value.slice(0, 60),
+          });
+          m.close();
+          toast(t('reqQueued'), 'ok');
+          renderQueueNote();
+          return;
+        } catch (q) { /* no room on the phone: fall through and say what the server said */ }
+      }
+      err.textContent = e.message; err.className = 'form-msg bad';
+    }
   };
 }
 $('newReqBtn').addEventListener('click', () => openNewRequest());
@@ -438,6 +489,16 @@ async function onTab(name, id) {
   const q = new URLSearchParams(location.search);
   if (q.get('scan')) { history.replaceState(null, '', 'farmer.html' + location.hash); openNewRequest(Number(q.get('scan'))); }
   setInterval(() => refreshBell(document.querySelector('.bell')), 60000);
+  if (typeof Outbox !== 'undefined') {
+    Outbox.watch();
+    Outbox.onChange(renderQueueNote);
+    window.addEventListener('outbox:sent', () => {
+      refreshScansCache();
+      if (currentTab === 'history') renderHistory(true).catch(() => {});
+      else if (currentTab === 'overview') renderOverview().catch(() => {});
+    });
+    renderQueueNote();
+  }
 })();
 
 if ('serviceWorker' in navigator) {
