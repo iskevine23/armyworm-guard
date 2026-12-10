@@ -191,6 +191,17 @@ it is written as a `DO` block that skips what it cannot reach and warns, and
 (*on · 19/19 tables refuse the public REST API*). If a later table is added without RLS, that line
 turns red instead of the hole going unnoticed.
 
+**What the linter still reports in this project, and why it is not ours.** After migration 7 the
+`rls_disabled_in_public` ERRORs are gone: no table this app creates appears in the report any more.
+Nine WARNs remain, all of them objects the app's database role does not own — checked against the
+live project, not assumed:
+
+| finding | object | why it stays | what would clear it |
+| --- | --- | --- | --- |
+| `extension_in_public` | `postgis` in `public` | PostGIS declares itself **non-relocatable** (`extrelocatable = false`), so `ALTER EXTENSION postgis SET SCHEMA extensions` fails with `0A000: extension "postgis" does not support SET SCHEMA`. Its owner is `supabase_admin`, and `postgres` is not a member of that role, so the app cannot move or drop it either. | Removing `postgis` from *Dashboard → Database → Extensions*, where extension management is not bound to the `postgres` role the way the SQL editor is (worth trying; the SQL editor certainly refuses) — and only because **nothing in this database uses it**: 0 `geometry`/`geography` columns in `public`. |
+| `anon_…_security_definer_function_executable` ×3, `authenticated_…` ×3 | `st_estimatedextent(text,text)`, `(text,text,text)`, `(text,text,text,boolean)` | PostGIS functions, `SECURITY DEFINER`, owned by `supabase_admin`, with `EXECUTE` granted **directly** to `anon`/`authenticated` *by* `supabase_admin` — a grant we are not the grantor of and cannot revoke. They return a planner *estimate* of a table's bounding box, no rows. | Dropping the extension (above). |
+| `rls_policy_always_true` ×3 | `sentinel_fields`, `sentinel_observations`, `sentinel_alerts` | **Not this app's tables.** Another application writes them (live: newest observation at the time of writing), and its `public insert …` policies allow anonymous `INSERT` with `WITH CHECK (true)` — presumably a deliberate public-submission form. Altering someone else's write path silently is not ours to do. | `DROP POLICY "public insert alerts" ON public.sentinel_alerts;` and the same for `_fields`/`_observations`, once that app inserts through a server route or as `authenticated` instead of anonymously. |
+
 **What this does not (and cannot) cover.** The `service_role` key and the `postgres` password
 bypass RLS entirely — never ship either to a browser or a phone. `public.spatial_ref_sys` is owned
 by the PostGIS extension's role, so the app cannot alter it; it holds the EPSG coordinate-system
