@@ -3,9 +3,9 @@
 // API calls (and therefore every logged-in data request) are never cached.
 const CACHE = 'umurima-v22';
 const SHELL = [
-  './', 'index.html', 'login.html', 'farmer.html', 'css/style.css?v=22',
-  'js/i18n.js?v=22', 'js/offline.js?v=22', 'js/pin.js?v=22', 'js/outbox.js?v=22', 'js/brain-offline.js?v=22', 'js/ui.js?v=22', 'js/motion.js?v=22', 'js/store.js?v=22', 'js/scanner.js?v=22', 'js/result.js?v=22', 'js/home.js?v=22',
-  'js/districts.js?v=22', 'js/nearby.js?v=22', 'js/threads.js?v=22', 'js/farmer.js?v=22', 'js/assistant.js?v=22', 'js/command.js?v=22',
+  './', 'index.html', 'login.html', 'farmer.html', 'css/style.css?v=23',
+  'js/i18n.js?v=23', 'js/offline.js?v=23', 'js/pin.js?v=23', 'js/outbox.js?v=23', 'js/brain-offline.js?v=23', 'js/ui.js?v=23', 'js/motion.js?v=23', 'js/store.js?v=23', 'js/scanner.js?v=23', 'js/result.js?v=23', 'js/home.js?v=23',
+  'js/districts.js?v=23', 'js/nearby.js?v=23', 'js/threads.js?v=23', 'js/farmer.js?v=23', 'js/assistant.js?v=23', 'js/command.js?v=23',
   'data/directory.json', 'manifest.webmanifest', 'icons/icon-192.png'
 ];
 

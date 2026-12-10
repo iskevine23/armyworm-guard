@@ -1,4 +1,9 @@
 
+  /* The `hidden` attribute must actually hide. Author CSS that sets `display` on an element
+     (every .callout, for one) beats the browser's own [hidden]{display:none}, so a card that is
+     meant to be absent still paints — an empty rounded box on the farmer's overview. */
+  [hidden]{ display:none !important; }
+
   :root{
     --field-dark: #1C2818;
     --field: #24331F;
