@@ -1010,6 +1010,22 @@ try {
     assert.match(await read("db/migrations.js"), /CREATE TABLE IF NOT EXISTS idempotency/, "the server has somewhere to remember keys");
   });
 
+  await step("a card that is meant to be absent does not paint an empty box", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const css = await readFile(path.join(root, "css", "style.css"), "utf8");
+    const rule = css.match(/^\s*\[hidden\]\s*\{([^}]*)\}/m);
+    assert.ok(rule, "the stylesheet says what the [hidden] attribute means");
+    assert.match(rule[1], /display:\s*none\s*!important/, "and says it strongly enough to beat .callout{display:block}");
+    // the attribute is actually relied on, so the rule above is not decoration
+    let users = 0;
+    for (const page of ["farmer.html", "index.html", "advisor.html", "admin.html"]) {
+      const html = await readFile(path.join(root, page), "utf8");
+      users += (html.match(/\shidden(\s|>)/g) || []).length;
+    }
+    assert.ok(users >= 2, "pages mark cards hidden (" + users + " elements)");
+    const farmer = await readFile(path.join(root, "farmer.html"), "utf8");
+    assert.match(farmer, /id="queueNote" class="callout warn" hidden/, "the waiting-writes card starts hidden on the overview");
+  });
   console.log("Satellites see heat, not caterpillars");
   await step("NASA hotspots are fetched once, kept, and shown to advisors", async () => {
     const before = firmsHits;
